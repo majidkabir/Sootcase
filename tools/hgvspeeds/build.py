@@ -1,0 +1,196 @@
+"""Builds deploy/hgv_speeds.geojson: legal speed limits for a heavy truck by
+country (and US state, Canadian province, Australian state, Belgian region),
+read by deploy/truck.lua through osrm-extract --location-dependent-data.
+
+  python3 tools/hgvspeeds/build.py [-o deploy/hgv_speeds.geojson] [-table out.csv]
+
+Sources (both fetched from GitHub, pinned):
+- Legal default speed limits: the OpenStreetMap wiki page "Default speed
+  limits" (https://wiki.openstreetmap.org/wiki/Default_speed_limits), as
+  parsed by westnordost/osm-legal-default-speeds (data file at commit DATA_REV,
+  wiki revision in its meta). Wiki content: CC BY-SA 2.0, so the geojson this
+  writes is CC BY-SA 2.0 too (see NOTICE).
+- Areas: Natural Earth 1:10m admin-0 countries and admin-1 states and
+  provinces, v5.1.2 (public domain), simplified to about 0.01 degree.
+
+The truck is a 40 t articulated vehicle (a tractor with a semi-trailer):
+weightrating 40, articulated. Not "trailer": in OSM's conditions that means a
+vehicle towing a drawbar trailer, and rules for it (often for cars with a
+caravan) would wrongly slow every articulated truck. For each area it takes three road
+classes, as OSRM sees them:
+  motorway  highway=motorway(_link)
+  trunk     highway=trunk(_link)
+  other     every other road outside towns (the area's default rule)
+A class gets a value only where the truck's legal limit is lower than the
+car's on the same rule, so roads without a truck rule keep the car speeds
+the profile already gives. Rules for towns are left out: the car speeds there
+are already at or under the truck's.
+"""
+import argparse, csv, json, re, urllib.request
+
+DATA_REV = "b40a8dfc72d8802f097f8530670fb66dd55ec45b"
+DATA_URL = f"https://raw.githubusercontent.com/westnordost/osm-legal-default-speeds/{DATA_REV}/demo/distribution/legal_default_speeds.json"
+NE = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/"
+TRUCK = {"weightrating": 40.0, "articulated": True, "trailer": False}
+MPH = 1.609344
+
+
+def fetch(url):
+    with urllib.request.urlopen(url, timeout=120) as r:
+        return json.load(r)
+
+
+def speed(v):
+    """km/h of a maxspeed value, or None (walk, none, signals...)."""
+    if v is None:
+        return None
+    m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*(mph)?\s*", v)
+    if not m:
+        return None
+    return float(m.group(1)) * (MPH if m.group(2) else 1)
+
+
+def atom(a):
+    a = a.strip()
+    if a in ("trailer", "articulated"):
+        return TRUCK[a]
+    m = re.fullmatch(r"weightrating\s*(>=|>)\s*(\d+(?:\.\d+)?)", a)
+    if m:
+        w = float(m.group(2))
+        return TRUCK["weightrating"] >= w if m.group(1) == ">=" else TRUCK["weightrating"] > w
+    return False  # wet, time, emptyweight, trailers>=2, ...: not the truck's normal case
+
+
+def conditional(v):
+    """Values of the rules in a :conditional tag that apply to the truck."""
+    out = []
+    for part in re.split(r";(?![^(]*\))", v or ""):
+        m = re.fullmatch(r"\s*(.+?)\s*@\s*\((.*)\)\s*", part)
+        if m and all(atom(a) for a in re.split(r"\s+AND\s+", m.group(2))):
+            s = speed(m.group(1))
+            if s:
+                out.append(s)
+    return out
+
+
+def limits(tags):
+    """(truck, car) legal limits in km/h for one rule."""
+    car = speed(tags.get("maxspeed"))
+    if car is None and tags.get("maxspeed", "none") == "none":
+        car = 1000.0  # no general limit (German motorways: an advisory 130)
+    truck = speed(tags.get("maxspeed:hgv")) or car
+    lower = conditional(tags.get("maxspeed:conditional")) + conditional(tags.get("maxspeed:hgv:conditional"))
+    if lower:
+        truck = min([truck] + lower) if truck else min(lower)
+    return truck, car
+
+
+def refs(types, name, seen=None):
+    """Road type names a rule's filters refer to, itself included."""
+    seen = seen if seen is not None else set()
+    if name in seen:
+        return seen
+    seen.add(name)
+    t = types.get(name, {})
+    for f in (t.get("filter", ""), t.get("fuzzyFilter", "")):
+        for r in re.findall(r"\{([^}]+)\}", f):
+            refs(types, r, seen)
+    return seen
+
+
+def classify(types, name):
+    if name is None:
+        return "other"
+    rs = refs(types, name)
+    raw = " ".join(types.get(n, {}).get("filter", "") + " " + types.get(n, {}).get("fuzzyFilter", "") for n in rs)
+    if "urban" in rs or any(w in name.lower() for w in ("urban", "residential", "business", "school", "living street",
+                                                          "pedestrian", "alley", "playground", "park", "village", "cycle", "footway", "parking")):
+        return "town"
+    if "motorway" in rs or "highway~motorway" in raw:
+        return "motorway"
+    if rs & {"motorroad", "expressway", "trunk", "dual carriageway"} or "highway~trunk" in raw:
+        return "trunk"
+    if name == "rural":
+        return "other"
+    return None  # narrower rules (numbered roads, lanes, surfaces): not used
+
+
+def area_values(types, rules):
+    by = {"motorway": [], "trunk": [], "other": []}
+    for r in rules:
+        c = classify(types, r.get("name"))
+        if c in by:
+            t, car = limits(r["tags"])
+            if t and car:
+                by[c].append((t, car))
+    out = {}
+    other = by["other"][0] if by["other"] else None  # the area's default rule comes first
+    for c in ("motorway", "trunk", "other"):
+        # A class without a rule of its own takes the next one down: a
+        # motorway the trunk roads' rule (motorroads, expressways), then the
+        # default.
+        pairs = by[c] or (by["trunk"] if c == "motorway" else []) or ([other] if other else [])
+        if not pairs:
+            continue
+        t, car = max(pairs, key=lambda p: (p[1], p[0]))  # the class's main rule: the highest car limit
+        if t < car - 0.01:
+            out["hgv_" + c] = round(t, 1)
+    return out
+
+
+def simplify(geom):
+    from shapely.geometry import shape, mapping
+    g = shape(geom).simplify(0.01, preserve_topology=True)
+    return mapping(g)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("-o", default="deploy/hgv_speeds.geojson")
+    ap.add_argument("-table")
+    ap.add_argument("-data", help="local legal_default_speeds.json")
+    ap.add_argument("-ne", help="local folder with the Natural Earth geojson files")
+    a = ap.parse_args()
+    d = json.load(open(a.data)) if a.data else fetch(DATA_URL)
+    load = (lambda f: json.load(open(f"{a.ne}/{f}"))) if a.ne else (lambda f: fetch(NE + f))
+    types, areas = d["roadTypesByName"], d["speedLimitsByCountryCode"]
+    values = {code: area_values(types, rules) for code, rules in areas.items()}
+
+    # Countries whose rules differ by state are drawn by their states (and no
+    # country polygon), so areas never overlap: a state's own rules, else its
+    # country's.
+    split = {"US", "CA", "AU", "BE", "GB"}
+    feats = []
+    for f in load("ne_10m_admin_0_countries.geojson")["features"]:
+        code = f["properties"].get("ISO_A2_EH")
+        if code not in split and values.get(code):
+            feats.append((code, values[code], f["geometry"]))
+    for f in load("ne_10m_admin_1_states_provinces.geojson")["features"]:
+        p = f["properties"]
+        code, country = p.get("iso_3166_2") or "", p.get("iso_a2")
+        if country not in split:
+            continue
+        if country == "GB":
+            code = "GB-SCT" if p.get("geonunit") == "Scotland" else "GB"
+        elif country == "BE":
+            code = {"Capital Region": "BE-BRU", "Flemish": "BE-VLG", "Walloon": "BE-WAL"}.get(p.get("region"), "BE")
+        v = values[code] if code in areas else values.get(country, {})
+        if v:
+            feats.append((code, v, f["geometry"]))
+    out = [{"type": "Feature", "properties": {"code": c, **v}, "geometry": simplify(g)} for c, v, g in feats]
+    json.dump({"type": "FeatureCollection",
+               "license": "CC BY-SA 2.0: speed limits from the OpenStreetMap wiki, Default speed limits, revision "
+                          + d["meta"]["revisionId"] + "; areas from Natural Earth v5.1.2 (public domain)",
+               "features": out}, open(a.o, "w"), separators=(",", ":"))
+    if a.table:
+        with open(a.table, "w", newline="") as fh:
+            w = csv.writer(fh)
+            w.writerow(["code", "hgv_motorway", "hgv_trunk", "hgv_other"])
+            for code in sorted(values):
+                v = values[code]
+                w.writerow([code, v.get("hgv_motorway", ""), v.get("hgv_trunk", ""), v.get("hgv_other", "")])
+    print(f"{len(out)} areas, {sum(1 for v in values.values() if v)} of {len(values)} rule sets with a truck limit")
+
+
+if __name__ == "__main__":
+    main()
