@@ -2,8 +2,8 @@
 -- profiles/car.lua, unchanged apart from the parts marked TRUCK) plus
 -- classes that let a request leave out roads a truck may not use.
 --
--- Speeds are the car profile's, at most a heavy truck's legal limit (see
--- truck_speed below), so routes and durations are a truck's. A request
+-- Routes are the car profile's; durations are a heavy truck's: the car
+-- speed, at most the truck's legal limit (see truck_speed below). A request
 -- that excludes a class leaves out every way in it (OSRM's `exclude`; MLD
 -- keeps a metric per excludable set). The classes, by the OpenStreetMap
 -- tags that put a way in them:
@@ -570,7 +570,7 @@ function truck_classes(way, result, data)
   end
 end
 
--- TRUCK: speeds. A way's speed is the car profile's, at most the truck's
+-- TRUCK: durations. A way's speed is the car profile's, at most the truck's
 -- legal limit: the way's own maxspeed:hgv (with :forward, :backward and the
 -- :conditional rules for weight or articulated vehicles, on it or on
 -- maxspeed), else the area's default limit for a 40 t articulated truck on
@@ -704,9 +704,12 @@ function process_way(profile, way, result, relations)
 
     -- apply vehicle-specific maximum speed cap before calculating rates
     WayHandlers.vehicle_speed_cap,
-    truck_speed, -- TRUCK
 
     WayHandlers.penalties,
+
+    -- TRUCK: after the routing rates are set, so routes stay the car
+    -- profile's and only durations are a truck's.
+    truck_speed,
 
     -- compute class labels
     WayHandlers.classes,
