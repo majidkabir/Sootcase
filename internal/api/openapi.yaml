@@ -733,7 +733,7 @@ components:
         summary: { $ref: "#/components/schemas/RouteSummary" }
         duration_h:
           type: number
-          description: "Routed road legs (since v0.18.0; before, with ?alternatives only): the router's driving time in hours, ferry time included. The router uses a car profile, so this is car speed, not truck speed."
+          description: "Routed road legs (since v0.18.0; before, with ?alternatives only): the router's driving time in hours, ferry time included. Speeds are a heavy truck's: the car profile's speed on each road, at most a 40 t articulated truck's legal limit there (the road's own truck limit, else the country's default for that kind of road; deploy/truck.lua). Routes are unchanged by it."
         alternatives:
           type: array
           description: "With ?alternatives=2 to 5 only, on routed road legs: other routes, each with the fields of a leg result (calculated the same way), an id, summary and duration_h; ordered by the router's cost."
