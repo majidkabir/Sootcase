@@ -10,15 +10,25 @@
 <link rel="stylesheet" href="static/app.css">
 </head>
 <body>
+<a class="skip" href="#main">Skip to the calculator</a>
 <header class="top">
-  <h1><a href="../" class="home"><svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><path d="M24 22V17a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v5" fill="none" stroke="currentColor" stroke-width="4"/><rect x="8" y="22" width="48" height="34" rx="7" fill="none" stroke="currentColor" stroke-width="4"/><path d="M18 47C27 47 25 34 33 34S41 30 46 31" fill="none" stroke="#2F8F5B" stroke-width="3" stroke-linecap="round" stroke-dasharray="0.1 5.5"/><circle cx="18" cy="47" r="3.5" fill="currentColor"/><circle cx="46" cy="31" r="4" fill="#2F8F5B"/></svg>Sootcase</a></h1>
-  <p>Freight CO₂e following the GLEC Framework and ISO 14083</p>
+  <a href="../" class="home brand"><svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><path d="M24 22V17a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v5" fill="none" stroke="currentColor" stroke-width="4"/><rect x="8" y="22" width="48" height="34" rx="7" fill="none" stroke="currentColor" stroke-width="4"/><path d="M18 47C27 47 25 34 33 34S41 30 46 31" fill="none" stroke="#2F8F5B" stroke-width="3" stroke-linecap="round" stroke-dasharray="0.1 5.5"/><circle cx="18" cy="47" r="3.5" fill="currentColor"/><circle cx="46" cy="31" r="4" fill="#2F8F5B"/></svg>Sootcase</a>
+  <p class="tagline">Freight CO₂e following the GLEC Framework and ISO 14083</p>
+  <div class="top-tools"><!--i18n-langs--><details class="menu" id="sitemenu" hidden><summary>Menu</summary><nav class="site-menu" aria-label="Site"></nav></details></div>
   <nav class="site" id="sitenav" aria-label="Site"></nav>
 </header>
 
-<main>
+<div class="section-title page-title">
+  <h1>Freight emissions calculator</h1>
+  <p>One shipment, leg by leg. It opens with a worked example: change it, pick another, or start a new shipment.</p>
+</div>
+<main id="main">
   <section class="panel" aria-labelledby="ship-h">
-    <h2 id="ship-h">Shipment</h2>
+    <div class="panel-head"><h2 id="ship-h">Shipment</h2>
+      <div class="panel-tools">
+        <select id="example" aria-label="Load an example"><option value="">Load an example…</option></select>
+        <button type="button" class="btn" id="new">New shipment</button>
+      </div></div>
     <form id="form" novalidate>
       <div class="row">
         <div><label for="sid">Reference</label><input id="sid" placeholder="e.g. PO-4711"></div>
@@ -47,9 +57,6 @@
       <div class="actions">
         <button type="button" class="btn" id="add">Add leg</button>
         <button type="submit" class="btn primary" id="csubmit">Calculate</button>
-        <select id="example" aria-label="Load an example" style="width:auto;max-width:100%">
-          <option value="">Load an example…</option>
-        </select>
       </div>
       <p class="error" id="error" role="alert"></p>
     </form>
@@ -71,6 +78,24 @@
     <form id="rform" novalidate>
       <div class="row"><div><label for="rfile">CSV, one row per leg (same columns as <code>sootcase batch</code>)</label>
         <input id="rfile" type="file" accept=".csv,text/csv"></div></div>
+      <p class="file-help"><button type="button" class="linkish download-example">Download the example file</button>: open it in a spreadsheet, put your shipments in, save as CSV.</p>
+      <details class="columns" id="columns"><summary>What goes in the file</summary>
+        <p>One row per leg. The rows of a shipment share its <code>shipment_id</code>. Separated by commas, semicolons or tabs; a spreadsheet's "Save as CSV" works.</p>
+        <div class="scroll"><table class="report-table">
+          <tr><th>Column</th><th>What it holds</th></tr>
+          <tr><td><code>shipment_id</code></td><td>Required. Your reference for the shipment.</td></tr>
+          <tr><td><code>weight_kg</code></td><td>The cargo's weight, on the shipment's first row. Or <code>teu</code> for containers.</td></tr>
+          <tr><td><code>leg_id</code>, <code>mode</code></td><td>The leg's name and its mode: <code>road</code>, <code>rail</code>, <code>sea</code>, <code>air</code> or <code>inland_waterway</code>.</td></tr>
+          <tr><td><code>vehicle_type</code></td><td>Optional. As in the calculator's vehicle list, for example <code>hgv</code>, <code>freight_train</code>, <code>container_ship</code>, <code>air_freight</code>.</td></tr>
+          <tr><td><code>from_code</code>, <code>to_code</code></td><td>Where the leg starts and ends: a UN/LOCODE (<code>NLRTM</code>) or an airport's IATA code (<code>CPH</code>).</td></tr>
+          <tr><td><code>from_lat</code>, <code>from_lon</code>, <code>to_lat</code>, <code>to_lon</code></td><td>Or the coordinates of the start and end.</td></tr>
+          <tr><td><code>distance_km</code></td><td>Optional: the distance, when you have it, instead of routing.</td></tr>
+          <tr><td><code>load_tonnes</code>, <code>empty_trip_factor</code></td><td>Optional, trucks: the tonnes on the truck and the empty km per loaded km.</td></tr>
+          <tr><td><code>fuel</code>, <code>fuel_amount</code></td><td>Optional: the fuel measured for the leg, for example <code>diesel</code> and the litres.</td></tr>
+          <tr><td><code>cargo_type</code></td><td>Optional: GLEC's cargo category, for example <code>container</code> or <code>temperature_controlled</code>.</td></tr>
+        </table></div>
+        <p class="hint">More columns (the carrier's own intensity, a fuel supplier's factor, hubs): <a href="https://github.com/majidkabir/sootcase#inputs">the full list</a>.</p>
+      </details>
       <div class="row"><div><label for="rorg">Organisation</label><input id="rorg" autocomplete="organization"></div></div>
       <div class="row">
         <div><label for="rfrom">Period from</label><input id="rfrom" type="date"></div>
@@ -107,6 +132,7 @@
     <form id="sform" novalidate>
       <div class="row"><div><label for="sfile">Shipments CSV (as for the report)</label>
         <input id="sfile" type="file" accept=".csv,text/csv"></div></div>
+      <p class="file-help"><button type="button" class="linkish download-example">Download the example file</button>. <a href="#columns">What goes in the file</a></p>
 
       <div class="change">
         <label class="check"><input type="checkbox" id="s-rail" checked><span><strong>Road to rail</strong></span></label>

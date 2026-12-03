@@ -37,23 +37,50 @@ html { font-family: var(--font); color: var(--ink); background: var(--paper); fo
 body { margin: 0; line-height: 1.45; font-variant-numeric: tabular-nums; }
 h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: .01em; }
 button, input, select { font: inherit; color: inherit; }
+a { color: var(--blue); }
 :focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
 
-.top { padding: 28px 24px 8px; max-width: 1240px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; }
-.top h1 { font-size: 2rem; letter-spacing: .02em; }
+.top { padding: 24px 24px 8px; max-width: 1240px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
+.top .brand { font-size: 2rem; font-weight: 600; letter-spacing: .02em; line-height: 1.2; }
 .top p { margin: 0; color: var(--muted); }
-.top .dataset { margin-left: auto; color: var(--muted); font-size: .9rem; }
 .top .home { color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; }
 .top .home svg { flex: none; }
-.top .dataset { min-height: 1.3em; }
-nav.site { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px 16px; min-height: 1.5em; font-size: .95rem; }
-nav.site a { color: var(--blue); text-decoration: none; }
+.top-tools { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+nav.site { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 0 16px; min-height: 2.1em; font-size: .95rem; }
+nav.site a, .site-menu a { color: var(--blue); text-decoration: none; padding: 4px 0; }
 nav.site a:hover { text-decoration: underline; }
-nav.site a[aria-current] { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+nav.site a[aria-current], .site-menu a[aria-current] { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+/* Phones: the site's menu behind a button. */
+details.menu { position: relative; display: none; }
+details.menu > summary { list-style: none; cursor: pointer; border: 1px solid var(--rule); border-radius: 6px; padding: 8px 14px; background: var(--sheet); color: var(--ink); }
+details.menu > summary::-webkit-details-marker { display: none; }
+details.menu > summary::before { content: "\2630\00a0"; color: var(--muted); }
+.site-menu { position: absolute; right: 0; z-index: 40; margin-top: 6px; width: min(300px, calc(100vw - 32px)); padding: 6px 0; background: var(--sheet);
+  border: 1px solid var(--rule); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / .16); display: flex; flex-direction: column; }
+.site-menu a { padding: 11px 16px; }
+.site-menu a:hover { background: var(--paper); }
+@media (max-width: 700px) {
+  .top .brand { font-size: 1.6rem; }
+  .top .tagline { order: 3; flex-basis: 100%; font-size: .9rem; }
+  details.menu:not([hidden]) { display: block; }
+  .top:has(details.menu:not([hidden])) nav.site { display: none; }
+}
+.skip { position: absolute; left: -9999px; top: 8px; z-index: 60; background: var(--sheet); color: var(--blue); padding: 10px 14px; border: 2px solid var(--blue); border-radius: 4px; }
+.skip:focus { left: 16px; }
+.page-title h1 { font-size: 1.6rem; }
+@media (max-width: 700px) { .page-title h1 { font-size: 1.35rem; } }
+.panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.panel-head h2 { margin: 0; }
+.panel-tools { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 18em; justify-content: flex-end; min-width: 0; }
+.panel-tools select { flex: 1 1 10em; width: auto; min-width: 0; max-width: 16em; }
+.linkish { border: 0; background: none; padding: 0; color: var(--blue); text-decoration: underline; cursor: pointer; }
+.file-help { font-size: .9rem; margin: -4px 0 12px; }
+details.columns { margin: 0 0 14px; font-size: .9rem; }
+details.columns > summary { cursor: pointer; color: var(--blue); }
+details.columns code { white-space: nowrap; }
 
 main, .grid { max-width: 1240px; margin: 0 auto; padding: 16px 24px 48px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 28px; align-items: start; }
-@media (max-width: 900px) { main, .grid { grid-template-columns: minmax(0, 1fr); padding: 12px 16px 40px; } .top { padding: 20px 16px 4px; }
-  .top .dataset { margin-left: 0; flex-basis: 100%; overflow-wrap: anywhere; } }
+@media (max-width: 900px) { main, .grid { grid-template-columns: minmax(0, 1fr); padding: 12px 16px 40px; } .top { padding: 16px 16px 4px; } }
 
 .change { border-top: 1px solid var(--rule); padding-top: 12px; margin-top: 12px; }
 .change .check { margin-bottom: 8px; }
