@@ -576,15 +576,18 @@ end
 -- maxspeed), else the area's default limit for a 40 t articulated truck on
 -- that class of road, from hgv_speeds.geojson (osrm-extract
 -- --location-dependent-data; tools/hgvspeeds/build.py). Ferries keep theirs.
+local truck_units = { [''] = 1, t = 1, lb = 0.00045359237, lbs = 0.00045359237, st = 0.90718474, m = 1, ft = 0.3048 }
+local truck_is = { weightrating = TRUCK.weight / 1000, weight = TRUCK.weight / 1000, axles = 5, length = 16.5 }
 local truck_atoms = {
-  function(a) return a == 'articulated' or a == 'hgv' end,
-  function(a)
-    local op, n = a:match('^weight%a*%s*([<>]=?)%s*(%d+%.?%d*)')
+  function(a) return a == 'articulated' or a == 'hgv' or a == 'goods' end,
+  function(a) -- weightrating>7.5, weight>=12 t, weightrating>64000 lb, axles>=5, length>85 ft
+    local key, op, n, unit = a:match('^(%a+)%s*([<>]=?)%s*(%d+%.?%d*)%s*(%a*)$')
+    local v, k = truck_is[key or ''], truck_units[unit or '']
     n = tonumber(n)
-    if not n then return false end
-    local w = TRUCK.weight / 1000
-    if op == '>' then return w > n elseif op == '>=' then return w >= n end
-    return false
+    if not (v and k and n) then return false end
+    n = n * k
+    if op == '>' then return v > n elseif op == '>=' then return v >= n
+    elseif op == '<' then return v < n else return v <= n end
   end,
 }
 
@@ -603,11 +606,15 @@ local function truck_maxspeed(way, fwd)
   local function take(v)
     if v and v > 0 and (not best or v < best) then best = v end
   end
-  for _, k in ipairs({ 'maxspeed:hgv', 'maxspeed:hgv' .. (fwd and ':forward' or ':backward') }) do
-    local v = way:get_value_by_key(k)
-    if v then take(Measure.get_max_speed(v)) end
+  local dir = fwd and ':forward' or ':backward'
+  for _, kind in ipairs({ 'hgv', 'goods' }) do -- the truck's own kind first, else goods vehicles'
+    for _, k in ipairs({ 'maxspeed:' .. kind, 'maxspeed:' .. kind .. dir }) do
+      local v = way:get_value_by_key(k)
+      if v then take(Measure.get_max_speed(v)) end
+    end
+    if best then break end
   end
-  for _, k in ipairs({ 'maxspeed:hgv:conditional', 'maxspeed:conditional' }) do
+  for _, k in ipairs({ 'maxspeed:hgv:conditional', 'maxspeed:goods:conditional', 'maxspeed:conditional' }) do
     local v = way:get_value_by_key(k)
     if v then
       for part in v:gmatch('[^;]+') do

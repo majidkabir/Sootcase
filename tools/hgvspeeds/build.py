@@ -31,7 +31,7 @@ import argparse, csv, json, re, urllib.request
 DATA_REV = "b40a8dfc72d8802f097f8530670fb66dd55ec45b"
 DATA_URL = f"https://raw.githubusercontent.com/westnordost/osm-legal-default-speeds/{DATA_REV}/demo/distribution/legal_default_speeds.json"
 NE = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/"
-TRUCK = {"weightrating": 40.0, "articulated": True, "trailer": False}
+TRUCK = {"weightrating": 40.0, "articulated": True, "trailer": False, "axles": 5, "length": 16.5}
 MPH = 1.609344
 
 
@@ -50,14 +50,19 @@ def speed(v):
     return float(m.group(1)) * (MPH if m.group(2) else 1)
 
 
+UNITS = {"": 1, "t": 1, "lb": 0.00045359237, "lbs": 0.00045359237, "st": 0.90718474,  # to tonnes
+         "m": 1, "ft": 0.3048}  # to metres
+
+
 def atom(a):
     a = a.strip()
     if a in ("trailer", "articulated"):
         return TRUCK[a]
-    m = re.fullmatch(r"weightrating\s*(>=|>)\s*(\d+(?:\.\d+)?)", a)
-    if m:
-        w = float(m.group(2))
-        return TRUCK["weightrating"] >= w if m.group(1) == ">=" else TRUCK["weightrating"] > w
+    m = re.fullmatch(r"(weightrating|axles|length)\s*(>=|>|<=|<)\s*(\d+(?:\.\d+)?)\s*([a-z]*)", a)
+    if m and m.group(4) in UNITS:
+        n = float(m.group(3)) * UNITS[m.group(4)]
+        v = TRUCK[m.group(1)]
+        return {">": v > n, ">=": v >= n, "<": v < n, "<=": v <= n}[m.group(2)]
     return False  # wet, time, emptyweight, trailers>=2, ...: not the truck's normal case
 
 
@@ -78,11 +83,15 @@ def limits(tags):
     car = speed(tags.get("maxspeed"))
     if car is None and tags.get("maxspeed", "none") == "none":
         car = 1000.0  # no general limit (German motorways: an advisory 130)
-    truck = speed(tags.get("maxspeed:hgv")) or car
-    lower = conditional(tags.get("maxspeed:conditional")) + conditional(tags.get("maxspeed:hgv:conditional"))
+    # hgv is the heavy kind of goods vehicle: its own limit first, else the
+    # goods vehicles' one.
+    own = speed(tags.get("maxspeed:hgv")) or speed(tags.get("maxspeed:goods"))
+    truck = own or car
+    lower = [v for k in ("maxspeed:conditional", "maxspeed:goods:conditional", "maxspeed:hgv:conditional")
+             for v in conditional(tags.get(k))]
     if lower:
         truck = min([truck] + lower) if truck else min(lower)
-    return truck, car
+    return truck, car, own
 
 
 def refs(types, name, seen=None):
@@ -112,27 +121,38 @@ def classify(types, name):
         return "trunk"
     if name == "rural":
         return "other"
-    return None  # narrower rules (numbered roads, lanes, surfaces): not used
+    # Narrower rules, used only for a class that has no rule of its own:
+    # roads named by their reference (state highways, A roads) count as
+    # trunk roads, the rest (lanes, surfaces) as other roads.
+    return "narrow_trunk" if re.search(r"\bref~", raw) else "narrow_other"
 
 
 def area_values(types, rules):
-    by = {"motorway": [], "trunk": [], "other": []}
+    by = {"motorway": [], "trunk": [], "other": [], "narrow_trunk": [], "narrow_other": []}
+    vehicle = []  # a truck limit above the car's (e.g. 80 in Finnish towns): the truck's top speed anywhere
     for r in rules:
         c = classify(types, r.get("name"))
-        if c in by:
-            t, car = limits(r["tags"])
-            if t and car:
-                by[c].append((t, car))
+        t, car, own = limits(r["tags"])
+        if own and car and own > car + 0.01:
+            vehicle.append(own)
+        if c in by and t and car:
+            by[c].append((t, car))
+    for c in ("trunk", "other"):
+        by[c] = by[c] or by["narrow_" + c]
     out = {}
     other = by["other"][0] if by["other"] else None  # the area's default rule comes first
+    top = max(vehicle) if vehicle else None
     for c in ("motorway", "trunk", "other"):
         # A class without a rule of its own takes the next one down: a
         # motorway the trunk roads' rule (motorroads, expressways), then the
-        # default.
-        pairs = by[c] or (by["trunk"] if c == "motorway" else []) or ([other] if other else [])
+        # default; but never above the truck's top speed.
+        own = by[c]
+        pairs = own or (by["trunk"] if c == "motorway" else []) or ([other] if other else [])
         if not pairs:
             continue
         t, car = max(pairs, key=lambda p: (p[1], p[0]))  # the class's main rule: the highest car limit
+        if top and not own:
+            t, car = min(t, top), max(car, 1000.0)  # roads of this class may be signed above the default
         if t < car - 0.01:
             out["hgv_" + c] = round(t, 1)
     return out
