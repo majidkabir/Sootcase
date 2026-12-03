@@ -18,11 +18,12 @@
   <nav class="site" id="sitenav" aria-label="Site"></nav>
 </header>
 
+<main id="main">
 <div class="section-title page-title">
   <h1>Freight emissions calculator</h1>
   <p>One shipment, leg by leg. It opens with a worked example: change it, pick another, or start a new shipment.</p>
 </div>
-<main id="main">
+<div class="grid calc">
   <section class="panel" aria-labelledby="ship-h">
     <div class="panel-head"><h2 id="ship-h">Shipment</h2>
       <div class="panel-tools">
@@ -66,7 +67,7 @@
     <h2 id="res-h">Emissions</h2>
     <div id="result"><p class="empty">Add a leg and calculate to see emissions.</p></div>
   </section>
-</main>
+</div>
 
 <div class="section-title">
   <h2>Report</h2>
@@ -196,6 +197,7 @@
     <div id="scenario"><p class="empty">Choose a shipments file and the changes to compare.</p></div>
   </section>
 </div>
+</main>
 
 <template id="leg-t">
   <div class="leg">
