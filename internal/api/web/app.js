@@ -36,7 +36,7 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "
 const vehicleLabels = {
   hgv: "Truck (HGV), regional default", hgv_rigid: "Rigid truck", hgv_artic: "Articulated truck 34–40 t",
   hgv_artic_33t: "Articulated truck over 33 t", hgv_reefer: "Refrigerated truck", van: "Van up to 3.5 t",
-  van_electric: "Electric van", truck_electric: "Electric truck 34–40 t", truck_urban: "Urban truck 3.5–7.5 t", freight_train: "Freight train, regional average",
+  van_electric: "Electric van", truck_electric: "Electric truck 34–40 t", truck_bio_lng: "Bio-LNG truck 34–40 t", truck_urban: "Urban truck 3.5–7.5 t", freight_train: "Freight train, regional average",
   freight_train_diesel: "Freight train, diesel", freight_train_electric: "Freight train, electric", freight_train_reefer: "Freight train, temperature-controlled",
   container_ship: "Container ship (by trade lane)", container_ship_reefer: "Container ship, reefer (by trade lane)",
   container_ship_short_sea: "Container ship, short sea (EU MRV)", container_ship_deep_sea: "Container ship, deep sea (EU MRV)",
@@ -1149,11 +1149,31 @@ $("#example").addEventListener("change", e => {
   calculate(null, "example");
 });
 $("#form").addEventListener("submit", calculate);
-// A hosting site can give its menu at ../site-nav.json ({"links":[{"href","label"}]}).
+// A new shipment: the form with one empty road leg, and no result.
+$("#new").addEventListener("click", () => {
+  legsEl.innerHTML = "";
+  $("#sid").value = ""; $("#weight").value = ""; $("#teu").value = ""; $("#teut").value = ""; $("#cargotype").value = "";
+  $('input[name="cargo"][value="weight"]').checked = true; toggleCargo();
+  $("#error").textContent = "";
+  addLeg({ mode: "road" });
+  legsEl.querySelectorAll('[name="mode"]').forEach(m => m.dispatchEvent(new Event("change")));
+  $("#result").innerHTML = `<p class="empty">Fill in the cargo and each leg, then calculate.</p>`;
+  $("#weight").focus();
+});
+// The example shipments file, to see the format or fill in.
+document.querySelectorAll(".download-example").forEach(b => b.addEventListener("click", () =>
+  download(exampleCSV, "text/csv", "sootcase-example-shipments.csv")));
+// A link to the file's columns opens them.
+document.querySelectorAll('a[href="#columns"]').forEach(a => a.addEventListener("click", () => { $("#columns").open = true; }));
+// A hosting site can give its menu at ../site-nav.json ({"links":[{"href","label"}]}):
+// in a row on wide screens, behind a Menu button on phones.
 fetch("../site-nav.json").then(r => r.ok ? r.json() : null).then(d => {
   if (!d || !Array.isArray(d.links)) return;
-  $("#sitenav").innerHTML = d.links.filter(l => typeof l.href === "string" && /^\//.test(l.href))
+  const links = d.links.filter(l => typeof l.href === "string" && /^\//.test(l.href))
     .map(l => `<a href="${esc(l.href)}"${l.current ? ' aria-current="page"' : ""}>${esc(l.label)}</a>`).join("");
+  $("#sitenav").innerHTML = links;
+  $("#sitemenu nav").innerHTML = links;
+  $("#sitemenu").hidden = false;
 }).catch(() => {});
 scenarioLists();
 // A change's settings show only while the change is ticked.
