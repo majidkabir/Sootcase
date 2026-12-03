@@ -442,7 +442,10 @@ async function calculate(e, source) {
   }
   if (!res.ok) { $("#error").textContent = body.error || `Request failed (HTTP ${res.status}).`; noResult($("#result")); return res.status; }
   render(req, body);
-  if (e && window.matchMedia("(max-width: 900px)").matches) {
+  // Calculated from the form: bring the result into view when it's out of sight
+  // (below the form on phones, above a long form on wide screens).
+  const top = $("#res-h").getBoundingClientRect().top;
+  if (e && (top < 0 || top > window.innerHeight * 0.7)) {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     $("#res-h").scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
   }
