@@ -72,6 +72,8 @@ details.menu > summary::before { content: "\2630\00a0"; color: var(--muted); }
 .skip { position: absolute; left: -9999px; top: 8px; z-index: 60; background: var(--sheet); color: var(--blue); padding: 10px 14px; border: 2px solid var(--blue); border-radius: 4px; }
 .skip:focus { left: 16px; }
 .page-title h1 { font-size: 1.6rem; }
+.page-title .jump { display: none; }
+@media (max-width: 900px) { .page-title .jump { display: inline-block; padding: 4px 0; } .page-title .jump::after { content: " \2193"; } }
 @media (max-width: 700px) { .page-title h1 { font-size: 1.35rem; } }
 .panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
 .panel-head h2 { margin: 0; }
