@@ -147,6 +147,9 @@ def area_values(types, rules):
         # motorway the trunk roads' rule (motorroads, expressways), then the
         # default; but never above the truck's top speed.
         own = by[c]
+        # In the wiki's lists a road takes the most specific rule that fits,
+        # else the area's default rule (e.g. CEMAC road code art. 90: 60 km/h
+        # for over 12.5 t on every road outside towns, motorways included).
         pairs = own or (by["trunk"] if c == "motorway" else []) or ([other] if other else [])
         if not pairs:
             continue
@@ -156,6 +159,21 @@ def area_values(types, rules):
         if t < car - 0.01:
             out["hgv_" + c] = round(t, 1)
     return out
+
+
+# Rule sets left out (the truck keeps car speeds there), each checked against
+# the law and found to disagree with or misread it, 2026-12-03:
+LEFT_OUT = {
+    # Ark. Code 27-51-201: trucks of 1.5 t capacity or more 50 mph off
+    # controlled-access highways, commercial vehicles 70 mph on them; the
+    # wiki's 30 mph for over 64,000 lb is (c)(4), for overweight and
+    # oversize vehicles, which a 40 t truck is not in normal use.
+    "US-AR",
+    # The wiki gives 25 km/h for goods vehicles over 10.2 t on every road,
+    # motorways included; National Highways & Motorway Police allow heavy
+    # vehicles 110 km/h on motorways. No source for the 25 found.
+    "PK",
+}
 
 
 def simplify(geom):
@@ -174,7 +192,7 @@ def main():
     d = json.load(open(a.data)) if a.data else fetch(DATA_URL)
     load = (lambda f: json.load(open(f"{a.ne}/{f}"))) if a.ne else (lambda f: fetch(NE + f))
     types, areas = d["roadTypesByName"], d["speedLimitsByCountryCode"]
-    values = {code: area_values(types, rules) for code, rules in areas.items()}
+    values = {code: ({} if code in LEFT_OUT else area_values(types, rules)) for code, rules in areas.items()}
 
     # Countries whose rules differ by state are drawn by their states (and no
     # country polygon), so areas never overlap: a state's own rules, else its
