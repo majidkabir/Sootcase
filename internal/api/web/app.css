@@ -60,7 +60,11 @@ details.menu > summary::before { content: "\2630\00a0"; color: var(--muted); }
 .site-menu a { padding: 11px 16px; }
 .site-menu a:hover { background: var(--paper); }
 @media (max-width: 700px) {
-  .top .brand { font-size: 1.6rem; }
+  .top { gap: 4px 10px; }
+  .top .brand { font-size: 1.45rem; gap: 6px; }
+  .top .brand svg { width: 26px; height: 26px; }
+  .top-tools { gap: 6px; }
+  details.menu > summary { padding: 8px 11px; }
   .top .tagline { order: 3; flex-basis: 100%; font-size: .9rem; }
   details.menu:not([hidden]) { display: block; }
   .top:has(details.menu:not([hidden])) nav.site { display: none; }
