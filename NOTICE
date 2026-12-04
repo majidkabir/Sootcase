@@ -80,6 +80,15 @@ Germany's states (also in pkg/borders/data/regions.bin.gz, built by tools/border
 Natural Earth's 1:10m admin-1 states and provinces, v5.1.2
 (https://www.naturalearthdata.com), public domain.
 
+Truck speed limits (deploy/hgv_speeds.geojson, built by tools/hgvspeeds/build.py): from the
+OpenStreetMap wiki page "Default speed limits"
+(https://wiki.openstreetmap.org/wiki/Default_speed_limits, revision 2951812), as parsed by
+osm-legal-default-speeds (https://github.com/westnordost/osm-legal-default-speeds, BSD
+3-Clause), licensed under CC BY-SA 2.0 (https://creativecommons.org/licenses/by-sa/2.0/).
+Changed: reduced to the limits of a 40 t articulated truck on motorways, trunk roads and
+other roads, and joined to Natural Earth's 1:10m countries and states (v5.1.2, public
+domain), simplified to about 0.01 degree. The file is under CC BY-SA 2.0 as well.
+
 Map tiles and routing data: (c) OpenStreetMap contributors, under the Open Database
 License (https://www.openstreetmap.org/copyright). They are not bundled; the map tiles are
 loaded from openstreetmap.org and the routing graphs are built where Sootcase is deployed.

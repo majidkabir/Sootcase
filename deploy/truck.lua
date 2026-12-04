@@ -2,7 +2,8 @@
 -- profiles/car.lua, unchanged apart from the parts marked TRUCK) plus
 -- classes that let a request leave out roads a truck may not use.
 --
--- Without an exclude, routes are the car profile's, as before. A request
+-- Routes are the car profile's; durations are a heavy truck's: the car
+-- speed, at most the truck's legal limit (see truck_speed below). A request
 -- that excludes a class leaves out every way in it (OSRM's `exclude`; MLD
 -- keeps a metric per excludable set). The classes, by the OpenStreetMap
 -- tags that put a way in them:
@@ -569,6 +570,76 @@ function truck_classes(way, result, data)
   end
 end
 
+-- TRUCK: durations. A way's speed is the car profile's, at most the truck's
+-- legal limit: the way's own maxspeed:hgv (with :forward, :backward and the
+-- :conditional rules for weight or articulated vehicles, on it or on
+-- maxspeed), else the area's default limit for a 40 t articulated truck on
+-- that class of road, from hgv_speeds.geojson (osrm-extract
+-- --location-dependent-data; tools/hgvspeeds/build.py). Ferries keep theirs.
+local truck_units = { [''] = 1, t = 1, lb = 0.00045359237, lbs = 0.00045359237, st = 0.90718474, m = 1, ft = 0.3048 }
+local truck_is = { weightrating = TRUCK.weight / 1000, weight = TRUCK.weight / 1000, axles = 5, length = 16.5 }
+local truck_atoms = {
+  function(a) return a == 'articulated' or a == 'hgv' or a == 'goods' end,
+  function(a) -- weightrating>7.5, weight>=12 t, weightrating>64000 lb, axles>=5, length>85 ft
+    local key, op, n, unit = a:match('^(%a+)%s*([<>]=?)%s*(%d+%.?%d*)%s*(%a*)$')
+    local v, k = truck_is[key or ''], truck_units[unit or '']
+    n = tonumber(n)
+    if not (v and k and n) then return false end
+    n = n * k
+    if op == '>' then return v > n elseif op == '>=' then return v >= n
+    elseif op == '<' then return v < n else return v <= n end
+  end,
+}
+
+local function truck_condition(cond)
+  for a in (cond .. ' AND '):gmatch('(.-)%s+AND%s+') do
+    local ok = false
+    for _, f in ipairs(truck_atoms) do if f(trim(a)) then ok = true end end
+    if not ok then return false end
+  end
+  return true
+end
+
+-- The truck's lowest maxspeed in one direction, in km/h, or nil.
+local function truck_maxspeed(way, fwd)
+  local best
+  local function take(v)
+    if v and v > 0 and (not best or v < best) then best = v end
+  end
+  local dir = fwd and ':forward' or ':backward'
+  for _, kind in ipairs({ 'hgv', 'goods' }) do -- the truck's own kind first, else goods vehicles'
+    for _, k in ipairs({ 'maxspeed:' .. kind, 'maxspeed:' .. kind .. dir }) do
+      local v = way:get_value_by_key(k)
+      if v then take(Measure.get_max_speed(v)) end
+    end
+    if best then break end
+  end
+  for _, k in ipairs({ 'maxspeed:hgv:conditional', 'maxspeed:goods:conditional', 'maxspeed:conditional' }) do
+    local v = way:get_value_by_key(k)
+    if v then
+      for part in v:gmatch('[^;]+') do
+        local value, cond = part:match('^%s*(.-)%s*@%s*%((.*)%)%s*$')
+        if value and truck_condition(cond) then take(Measure.get_max_speed(value)) end
+      end
+    end
+  end
+  return best
+end
+
+function truck_speed(profile, way, result, data)
+  if data.route == 'ferry' then return end
+  local hw = data.highway or ''
+  local key = 'hgv_other'
+  if hw == 'motorway' or hw == 'motorway_link' then key = 'hgv_motorway'
+  elseif hw == 'trunk' or hw == 'trunk_link' then key = 'hgv_trunk' end
+  local area = tonumber(way:get_location_tag(key))
+  for _, fwd in ipairs({ true, false }) do
+    local cap = truck_maxspeed(way, fwd) or area
+    local field = fwd and 'forward_speed' or 'backward_speed'
+    if cap and result[field] and result[field] > cap then result[field] = cap end
+  end
+end
+
 function process_way(profile, way, result, relations)
   -- the intial filtering of ways based on presence of tags
   -- affects processing times significantly, because all ways
@@ -642,6 +713,10 @@ function process_way(profile, way, result, relations)
     WayHandlers.vehicle_speed_cap,
 
     WayHandlers.penalties,
+
+    -- TRUCK: after the routing rates are set, so routes stay the car
+    -- profile's and only durations are a truck's.
+    truck_speed,
 
     -- compute class labels
     WayHandlers.classes,
