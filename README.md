@@ -51,6 +51,7 @@ open http://localhost:8080
 | `OSRM_PBF_URL` | Denmark from Geofabrik | any `.osm.pbf`; preparing needs roughly 5–10× its size in RAM |
 | `SEA_RESOLUTION_KM` | `20` | `5`, `10`, `20`, `50` or `100` |
 | `SOOTCASE_PORT` | `8080` | |
+| `SOOTCASE_BIND` | `127.0.0.1` | the address the port is published on; the API has no sign-in, so open it to the network (`0.0.0.0`) only behind your own proxy or firewall |
 | `SOOTCASE_FACTORS` | `desnz-2026,nl-iww-2026,eu-mrv-2024,glec-3.3` | as `-factors` |
 
 Prepared data is kept in volumes and reused; changing the region re-prepares it. The maritime network (EUPL-1.2) is downloaded on your machine from a pinned SeaRoute commit and checked by SHA-256. A weekly CI job brings the whole stack up on a small region and checks that road and sea legs are actually routed.

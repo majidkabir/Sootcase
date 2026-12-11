@@ -79,7 +79,8 @@ services:
     volumes:
       - sea-data:/sea:ro
     ports:
-      - "${SOOTCASE_PORT:-8080}:8080"
+      # Only this machine by default: the API has no sign-in. SOOTCASE_BIND=0.0.0.0 opens it to the network.
+      - "${SOOTCASE_BIND:-127.0.0.1}:${SOOTCASE_PORT:-8080}:8080"
     healthcheck:
       test: ["CMD", "/sootcase", "health"]
       interval: 10s
