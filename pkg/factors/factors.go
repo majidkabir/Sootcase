@@ -6,6 +6,7 @@ package factors
 import (
 	"embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -236,10 +237,27 @@ func readRaw(nameOrPath string) (Dataset, error) {
 	}
 	defer r.Close()
 	var d Dataset
-	if err := json.NewDecoder(r).Decode(&d); err != nil {
+	if err := decodeStrict(r, &d); err != nil {
 		return Dataset{}, fmt.Errorf("parse dataset %s: %w", nameOrPath, err)
 	}
 	return d, nil
+}
+
+// decodeStrict reads exactly one JSON value into v and refuses unknown
+// fields: a misspelled factor field would otherwise load as 0.
+func decodeStrict(r io.Reader, v any) error {
+	dec := json.NewDecoder(r)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		return err
+	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		if err == nil {
+			err = errors.New("more data after the JSON value")
+		}
+		return err
+	}
+	return nil
 }
 
 // mergeInto appends src to dst. Duplicate lists entries are caught by
@@ -346,7 +364,7 @@ func Load(path string) (*Dataset, error) {
 // Parse decodes and indexes a dataset, rejecting duplicates and negative values.
 func Parse(r io.Reader) (*Dataset, error) {
 	var d Dataset
-	if err := json.NewDecoder(r).Decode(&d); err != nil {
+	if err := decodeStrict(r, &d); err != nil {
 		return nil, fmt.Errorf("parse dataset: %w", err)
 	}
 	// In this order: aliases point at indexed factors, cargo variants and
@@ -386,6 +404,9 @@ func (d *Dataset) indexLegs() (err error) {
 		if f.TTW < 0 || f.WTT < 0 {
 			return fmt.Errorf("negative factor for %s/%s", f.Mode, f.VehicleType)
 		}
+		if f.TTW+f.WTT == 0 {
+			return fmt.Errorf("factor %s/%s: ttw_g_per_tkm and wtt_g_per_tkm are both 0 or missing", f.Mode, f.VehicleType)
+		}
 		if f.ElectricityG < 0 || f.ElectricityG > f.WTT {
 			return fmt.Errorf("factor %s/%s: electricity_g_per_tkm is a part of wtt_g_per_tkm, so between 0 and it", f.Mode, f.VehicleType)
 		}
@@ -409,6 +430,9 @@ func (d *Dataset) indexHubs() (err error) {
 		}
 		if h.WTWPerTonneG < 0 {
 			return fmt.Errorf("negative hub factor for %s", h.HubType)
+		}
+		if h.WTWPerTonneG == 0 && h.WTWPerContainerG == 0 {
+			return fmt.Errorf("hub factor for %s: wtw_g_per_tonne or wtw_g_per_container is missing", h.HubType)
 		}
 		if (h.TTWPerTonneG == nil) != (h.WTTPerTonneG == nil) {
 			return fmt.Errorf("hub factor for %s: give both ttw_g_per_tonne and wtt_g_per_tonne, or neither", h.HubType)

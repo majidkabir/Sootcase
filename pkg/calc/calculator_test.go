@@ -103,8 +103,10 @@ const eps = 1e-9
 
 func approx(a, b float64) bool { return math.Abs(a-b) < eps }
 
-// Golden tests: hand-computed expected values. Add GLEC Framework worked
-// examples here as they are transcribed.
+// Golden tests: hand-computed expected values. GLEC v3.3's own worked
+// examples (Module 4: road, hybrid fleet, air, bulk sea, hub, refrigerants)
+// are reproduced in pkg/toc/glec_test.go; GLEC's distance rules (DAFs,
+// sea x 1.15, air + 95 km) in pkg/factors/factors_test.go.
 func TestCalculate_Golden(t *testing.T) {
 	tests := []struct {
 		name                      string

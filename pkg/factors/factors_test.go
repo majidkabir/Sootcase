@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -1033,5 +1034,38 @@ func TestOnlyRegionsAdvice(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v", vt, err)
 		}
+	}
+}
+
+// A misspelled or unknown field would load as 0 and give wrong emissions,
+// so datasets are read strictly, as the API reads its input.
+func TestParse_Strict(t *testing.T) {
+	leg := `{"mode":"road","vehicle_type":"t","ttw_g_per_tkm":50,"wtt_g_per_tkm":10}`
+	ok := `{"name":"x","legs":[` + leg + `]}`
+	if _, err := Parse(strings.NewReader(ok)); err != nil {
+		t.Fatalf("valid dataset refused: %v", err)
+	}
+	for name, in := range map[string]string{
+		"unknown top-level field": `{"name":"x","legz":[],"legs":[` + leg + `]}`,
+		"misspelled factor field": `{"name":"x","legs":[{"mode":"road","vehicle_type":"t","ttw_g_per_tkn":50,"wtt_g_per_tkm":10}]}`,
+		"unknown nested field":    `{"name":"x","legs":[` + leg + `],"dafs":[{"mode":"sea","from":"sfd","to":"actual","multiplier":1.15,"source":"x","extra":1}]}`,
+		"two JSON documents":      ok + ok,
+		"garbage after the JSON":  ok + ` garbage`,
+		"leg factor all zero":     `{"name":"x","legs":[{"mode":"road","vehicle_type":"t"}]}`,
+		"hub factor missing":      `{"name":"x","hubs":[{"hub_type":"warehouse"}]}`,
+	} {
+		if _, err := Parse(strings.NewReader(in)); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+func TestOpen_StrictFile(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "own.json")
+	if err := os.WriteFile(p, []byte(`{"name":"own","legs":[{"mode":"road","vehicle_type":"t","ttw_g_per_tkm":50,"wtt_g_per_tkm":10,"wtw":60}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(p); err == nil || !strings.Contains(err.Error(), "unknown field") {
+		t.Errorf("own dataset with an unknown field: err = %v", err)
 	}
 }
