@@ -1,0 +1,52 @@
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 4 * * 1" # Mondays: new advisories appear without code changes
+
+permissions:
+  contents: read
+
+jobs:
+  govulncheck:
+    # Known vulnerabilities in the Go modules and standard library that the code actually calls.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24" # the Go the Dockerfile builds with
+      - name: govulncheck
+        run: |
+          go run golang.org/x/vuln/cmd/govulncheck@latest ./... > vuln.txt && rc=0 || rc=$?
+          cat vuln.txt
+          # one annotation per finding: id, where it was found, the fixed version
+          awk '/^Vulnerability #/{id=$3} /Found in:/{f=$3} /Fixed in:/{print "::error::" id " found in " f ", fixed in " $3}' vuln.txt | sort -u | head -20
+          echo "::notice::govulncheck $(go version | cut -d' ' -f3): exit $rc"
+          exit $rc
+
+  codeql:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: go
+          build-mode: autobuild
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:go
+          output: sarif
+      - name: List findings
+        run: |
+          jq -r '.runs[].results[] | "::warning file=\(.locations[0].physicalLocation.artifactLocation.uri),line=\(.locations[0].physicalLocation.region.startLine)::\(.ruleId): \(.message.text|split("\n")[0])"' sarif/*.sarif | head -40
+          echo "::notice::CodeQL findings: $(jq '[.runs[].results[]] | length' sarif/*.sarif)"
