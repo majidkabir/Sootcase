@@ -37,7 +37,7 @@ jobs:
       OSRM_PBF_URL: https://download.openstreetmap.fr/extracts/europe/monaco-latest.osm.pbf
       SEA_RESOLUTION_KM: "100"
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Start stack
         run: docker compose up -d --build
@@ -113,7 +113,7 @@ jobs:
       SEA_RESOLUTION_KM: "100"
       COMPOSE_FILE: compose.yaml:compose.waterway.yaml:compose.rail.yaml
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Start stack with waterway and rail routing
         run: docker compose up -d --build
@@ -178,7 +178,7 @@ jobs:
       OSRM_PBF_URL: https://download.geofabrik.de/europe/faroe-islands/faroe-islands-latest.osm.pbf
       SEA_RESOLUTION_KM: "100"
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Start stack
         run: docker compose up -d --build
