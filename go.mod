@@ -1,3 +1,5 @@
 module github.com/majidkabir/sootcase
 
-go 1.24.7
+go 1.27.0
+
+toolchain go1.27.5
