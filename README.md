@@ -629,7 +629,7 @@ Binaries for Linux, macOS and Windows go to GitHub Releases, the image to `ghcr.
 
 ## License
 
-Code: [PolyForm Noncommercial 1.0.0](LICENSE). Free for personal, educational, research, non-profit and government use; commercial use needs a separate licence from the author. This matches the terms of the GLEC Framework, which Sootcase follows. Versions up to and including v0.1.0 were released under Apache 2.0 and stay available under it.
+Code: [PolyForm Noncommercial 1.0.0](LICENSE). Free for personal, educational, research, non-profit and government use; commercial use needs a separate licence from the author. This matches the terms of the GLEC Framework, which Sootcase follows.
 
 Required Notice: Copyright 2026 majidkabir (https://github.com/majidkabir/sootcase)
 
