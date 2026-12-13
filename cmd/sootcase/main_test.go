@@ -125,7 +125,7 @@ func TestStreamFactorsTOC(t *testing.T) {
 	var ds struct {
 		Name string `json:"name"`
 	}
-	if code != 0 || json.Unmarshal([]byte(out), &ds) != nil || ds.Name != "desnz-2026+nl-iww-2026+eu-mrv-2024+glec-3.3" {
+	if code != 0 || json.Unmarshal([]byte(out), &ds) != nil || ds.Name != "desnz-2026+nl-iww-2026+eu-mrv-2025+glec-3.3" {
 		t.Errorf("factors: exit %d, name %q", code, ds.Name)
 	}
 	// toc writes the layer as JSON and a summary on stderr.

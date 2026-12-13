@@ -63,14 +63,14 @@ func TestEmbeddedSample_Fuel(t *testing.T) {
 
 func TestOpen(t *testing.T) {
 	names := EmbeddedNames()
-	if strings.Join(names, ",") != "desnz-2026,eu-mrv-2024,glec-3.3,nl-iww-2026,sample" {
+	if strings.Join(names, ",") != "desnz-2026,eu-mrv-2025,glec-3.3,nl-iww-2026,sample" {
 		t.Errorf("EmbeddedNames = %v", names)
 	}
 	ds, err := Open("")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ds.Name != "desnz-2026+nl-iww-2026+eu-mrv-2024+glec-3.3" || len(ds.Legs) < 100 || len(ds.Fuels) < 100 ||
+	if ds.Name != "desnz-2026+nl-iww-2026+eu-mrv-2025+glec-3.3" || len(ds.Legs) < 100 || len(ds.Fuels) < 100 ||
 		!strings.Contains(ds.Note, "Open Government Licence v3.0") || !strings.Contains(ds.Note, "Smart Freight Centre is acknowledged as the source") {
 		t.Errorf("default dataset: name=%q legs=%d fuels=%d", ds.Name, len(ds.Legs), len(ds.Fuels))
 	}
@@ -282,7 +282,7 @@ func TestOpen_Layered(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ds.Name != "desnz-2026+nl-iww-2026+eu-mrv-2024+glec-3.3+my-hubs" || !strings.Contains(ds.Note, "own measurements") || !strings.Contains(ds.Note, "Open Government Licence") {
+	if ds.Name != "desnz-2026+nl-iww-2026+eu-mrv-2025+glec-3.3+my-hubs" || !strings.Contains(ds.Note, "own measurements") || !strings.Contains(ds.Note, "Open Government Licence") {
 		t.Errorf("name=%q note=%q", ds.Name, ds.Note)
 	}
 	if h, err := ds.HubFactor("transhipment"); err != nil || h.WTWPerTonneG != 1300 {
