@@ -180,6 +180,11 @@ type Shipment struct {
 	// rail or waterway leg starts or ends off its network (see connect.go).
 	// nil means on, unless the context says otherwise (WithoutRoadLegs).
 	AddRoadLegs *bool `json:"add_road_legs,omitempty"`
+	// AddTerminals counts a terminal handling at each change of mode
+	// between legs that go through an intermodal terminal (see
+	// terminals.go), when the shipment lists no hubs of its own. nil means
+	// on, unless the context says otherwise (WithoutTerminals).
+	AddTerminals *bool `json:"add_terminals,omitempty"`
 }
 
 // Factor is an intensity-based emission factor for a mode/vehicle type,
@@ -353,8 +358,11 @@ type LegResult struct {
 
 // HubResult is the outcome for one hub stop.
 type HubResult struct {
-	HubID      string  `json:"hub_id"`
-	HubType    string  `json:"hub_type"`
+	HubID   string `json:"hub_id"`
+	HubType string `json:"hub_type"`
+	// Added is AddedModeChange for a terminal handling the calculator
+	// added at a change of mode (Shipment.AddTerminals).
+	Added      string  `json:"added,omitempty"`
 	Note       string  `json:"note,omitempty"` // e.g. the hub type the cargo type chose
 	Containers float64 `json:"containers,omitempty"`
 	WTWKg      float64 `json:"wtw_kg"`

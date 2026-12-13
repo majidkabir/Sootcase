@@ -99,6 +99,7 @@ type common struct {
 	seaMaxSnapKm, waterwayMaxSnapKm, railMaxSnapKm float64
 	roadMaxSnapKm                                  float64
 	roadLegs                                       bool
+	terminals                                      bool
 	roadVehicle                                    string
 	ferryVehicle                                   string
 }
@@ -136,6 +137,8 @@ func (c *common) register(fs *flag.FlagSet) {
 	fs.Float64Var(&c.seaMaxSnapKm, "sea-max-snap-km", 0, "reject sea points farther than this from the network (0 = no limit)")
 	fs.BoolVar(&c.roadLegs, "road-legs", true,
 		"add road legs where legs don't join up or a sea, rail or waterway leg starts or ends off its network")
+	fs.BoolVar(&c.terminals, "terminals", true,
+		"count a terminal handling (GLEC intermodal terminal, per container) at each change of mode for shipments that list no hubs")
 	fs.StringVar(&c.roadVehicle, "road-leg-vehicle", "",
 		"vehicle type of added road legs (default: the shipment's first road leg's, else "+calc.DefaultRoadVehicle+")")
 }
@@ -209,7 +212,7 @@ func (c *common) calculator() (calc.Calculator, *factors.Dataset, error) {
 		dist = distance.ByMode{Providers: routed, Fallback: dist}
 	}
 	return calc.Calculator{Factors: ds, Distances: dist, FerryVehicle: c.ferryVehicle, Places: places.Codes{},
-		NoRoadLegs: !c.roadLegs, RoadVehicle: c.roadVehicle}, ds, nil
+		NoRoadLegs: !c.roadLegs, NoTerminals: !c.terminals, RoadVehicle: c.roadVehicle}, ds, nil
 }
 
 func (c *common) loadSea() (*distance.SeaNetwork, error) {

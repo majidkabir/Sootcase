@@ -56,6 +56,9 @@
       <label class="check"><input type="checkbox" id="roadlegs" checked>
         <span>Add missing road legs: between legs that don't meet, and to a port or rail terminal when a sea, rail or
           river leg starts or ends away from its network.</span></label>
+      <label class="check"><input type="checkbox" id="terminals" checked>
+        <span>Count a terminal handling where the mode changes between truck, train and container ship or barge
+          (GLEC's intermodal terminal value, per container).</span></label>
       <div class="actions">
         <button type="button" class="btn" id="add">Add leg</button>
         <button type="submit" class="btn primary" id="csubmit">Calculate</button>
@@ -106,6 +109,8 @@
       </div>
       <label class="check"><input type="checkbox" id="rroadlegs" checked>
         <span>Add missing road legs (see above).</span></label>
+      <label class="check"><input type="checkbox" id="rterminals" checked>
+        <span>Count terminal handlings where the mode changes (see above).</span></label>
       <div class="row"><div><label for="rcat">GHG Protocol scope 3 category for your company</label>
         <select id="rcat"><option value="">Not set: show both</option><option value="4">4: transport we pay for (inbound or outbound)</option>
         <option value="9">9: our sold products, transport we don't pay for</option></select></div></div>
@@ -186,6 +191,7 @@
       </div>
 
       <label class="check"><input type="checkbox" id="sroadlegs" checked><span>Add missing road legs (see above).</span></label>
+      <label class="check"><input type="checkbox" id="sterminals" checked><span>Count terminal handlings where the mode changes (see above).</span></label>
       <div class="actions">
         <button type="submit" class="btn primary" id="ssubmit">Compare</button>
         <button type="button" class="btn quiet" id="sexample">Try with example data</button>

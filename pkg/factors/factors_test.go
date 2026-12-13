@@ -1069,3 +1069,140 @@ func TestOpen_StrictFile(t *testing.T) {
 		t.Errorf("own dataset with an unknown field: err = %v", err)
 	}
 }
+
+// A default rail value of unknown traction on a route whose track is known:
+// electrified track on GLEC's electric value, the rest on the diesel one,
+// unrecorded track on traction unknown; an id given as such is kept.
+func TestRailTractionByTrack_GLEC33(t *testing.T) {
+	ds, err := Open(Default)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ham, muc := calc.Location{Code: "DEHAM"}, calc.Location{Code: "DEMUC"}
+	chi, la := calc.Location{Code: "USCHI"}, calc.Location{Code: "USLAX"}
+	mixed := partsRouter{Km: 1000, Parts: map[string]float64{calc.PartElectrified: 600, calc.PartNotElectrified: 300}}
+	allE := partsRouter{Km: 1000, Parts: map[string]float64{calc.PartElectrified: 1000}}
+	run := func(r partsRouter, vt, cargo string, from, to calc.Location) calc.LegResult {
+		t.Helper()
+		c := calc.Calculator{Factors: ds, Distances: r, Places: places.Codes{}}
+		res, err := c.Calculate(context.Background(), calc.Shipment{WeightKg: 1000, CargoType: cargo,
+			Legs: []calc.Leg{{Mode: calc.Rail, VehicleType: vt, From: from, To: to}}})
+		if err != nil {
+			t.Fatalf("%s: %v", vt, err)
+		}
+		return res.Legs[0]
+	}
+	// 1 t: 600 km x 10.8 g + 300 km x 30.7 g + 100 km x 18.4 g.
+	l := run(mixed, "freight_train", "", ham, muc)
+	if want := (600*10.8 + 300*30.7 + 100*18.4) / 1000; math.Abs(l.WTWKg-want) > 1e-9 {
+		t.Errorf("mixed track WTW = %v, want %v", l.WTWKg, want)
+	}
+	if l.Factor == nil || l.Factor.VehicleType != "glec/rail/eu/electric/average_mixed" || len(l.Parts) != 2 ||
+		l.VehicleType != "freight_train" || !strings.Contains(l.FactorNote, "Traction from the track") {
+		t.Errorf("mixed track: own factor %+v, %d parts, vehicle %q, note %q", l.Factor, len(l.Parts), l.VehicleType, l.FactorNote)
+	}
+	kinds := map[string]string{}
+	for _, p := range l.Parts {
+		kinds[p.Kind] = p.Factor.VehicleType
+	}
+	if kinds[calc.PartNotElectrified] != "glec/rail/eu/diesel/average_mixed" || kinds[calc.PartElectrificationUnknown] != "glec/rail/eu/average_traction_unknown" {
+		t.Errorf("parts: %v", kinds)
+	}
+	// Temperature-controlled cargo keeps GLEC's +12% on every part (p. 99).
+	l = run(mixed, "freight_train", "temperature_controlled", ham, muc)
+	if want := 1.12 * (600*10.8 + 300*30.7 + 100*18.4) / 1000; math.Abs(l.WTWKg-want) > 1e-9 || l.CargoType != "temperature_controlled" {
+		t.Errorf("reefer WTW = %v (cargo %q), want %v", l.WTWKg, l.CargoType, want)
+	}
+	// All electrified: the electric value alone, scope 2 for the operator.
+	c := calc.Calculator{Factors: ds, Distances: allE, Places: places.Codes{}}
+	res, err := c.Calculate(context.Background(), calc.Shipment{WeightKg: 1000, Legs: []calc.Leg{{Mode: calc.Rail, VehicleType: "freight_train", From: ham, To: muc}}})
+	if err != nil || math.Abs(res.WTWKg-10.8) > 1e-9 || len(res.Legs[0].Parts) != 0 || math.Abs(res.GHGProtocol.OperatorScope2Kg-10.8) > 1e-9 {
+		t.Errorf("all electrified: %v kg, scope 2 %v, err %v", res.WTWKg, res.GHGProtocol.OperatorScope2Kg, err)
+	}
+	// A dataset id is used as given; US rail (diesel already) and routes
+	// without track data are unchanged.
+	if l := run(mixed, "glec/rail/eu/average_traction_unknown", "", ham, muc); math.Abs(l.WTWKg-18.4) > 1e-9 || len(l.Parts) != 0 {
+		t.Errorf("explicit id: %v kg, %d parts", l.WTWKg, len(l.Parts))
+	}
+	if l := run(mixed, "freight_train", "", chi, la); math.Abs(l.WTWKg-16.1) > 1e-9 || len(l.Parts) != 0 {
+		t.Errorf("US: %v kg, %d parts", l.WTWKg, len(l.Parts))
+	}
+	if l := run(partsRouter{Km: 1000}, "freight_train", "", ham, muc); math.Abs(l.WTWKg-18.4) > 1e-9 || len(l.Parts) != 0 {
+		t.Errorf("no track data: %v kg, %d parts", l.WTWKg, len(l.Parts))
+	}
+}
+
+// A terminal handling at each change of mode between legs whose cargo goes
+// through an intermodal terminal (GLEC v3.3 Table 3, per container).
+func TestTerminalsAtModeChange_GLEC33(t *testing.T) {
+	ds, err := Open(Default)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := calc.Calculator{Factors: ds, Places: places.Codes{}}
+	ctx := context.Background()
+	leg := func(m calc.Mode, vt string, km float64) calc.Leg {
+		return calc.Leg{Mode: m, VehicleType: vt, DistanceKm: km, DistanceType: calc.DistActual}
+	}
+	chain := []calc.Leg{leg(calc.Road, "hgv", 100), leg(calc.Sea, "container_ship", 1000), leg(calc.Road, "hgv", 50)}
+	run := func(s calc.Shipment, ctx context.Context) calc.Result {
+		t.Helper()
+		r, err := c.Calculate(ctx, s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	sum := func(r calc.Result) (n int, kg float64) {
+		for _, h := range r.Hubs {
+			if h.Added == calc.AddedModeChange {
+				n++
+				kg += h.WTWKg
+			}
+		}
+		return
+	}
+	// 15 t = 1.5 containers (10 t per TEU) at each of the two changes.
+	r := run(calc.Shipment{WeightKg: 15000, Legs: chain}, ctx)
+	if n, kg := sum(r); n != 2 || math.Abs(kg-2*1.5*18.2) > 1e-9 || !strings.Contains(r.Hubs[0].Note, "road to sea") {
+		t.Errorf("road-sea-road: %d handlings, %v kg, %+v", n, kg, r.Hubs)
+	}
+	transport := 0.0
+	for _, l := range r.Legs {
+		transport += l.WTWKg
+	}
+	if math.Abs(r.WTWKg-transport-2*1.5*18.2) > 1e-9 || r.GHGProtocol.HubsKg != 2*1.5*18.2 {
+		t.Errorf("totals: %v kg, transport %v, hubs %v", r.WTWKg, transport, r.GHGProtocol.HubsKg)
+	}
+	// Temperature-controlled cargo: GLEC's temperature-controlled terminal.
+	if n, kg := sum(run(calc.Shipment{WeightKg: 15000, CargoType: "temperature_controlled", Legs: chain}, ctx)); n != 2 || math.Abs(kg-2*1.5*21.4) > 1e-9 {
+		t.Errorf("reefer: %d, %v kg", n, kg)
+	}
+	// Given in TEU: the TEU are the containers.
+	if n, kg := sum(run(calc.Shipment{TEU: 2, Legs: chain}, ctx)); n != 2 || math.Abs(kg-2*2*18.2) > 1e-9 {
+		t.Errorf("TEU: %d, %v kg", n, kg)
+	}
+	// None: turned off (shipment or context), hubs listed by the
+	// shipment, air (no GLEC airport value), bulk ships, one mode.
+	off := false
+	for name, tc := range map[string]struct {
+		s   calc.Shipment
+		ctx context.Context
+	}{
+		"off":     {calc.Shipment{WeightKg: 15000, Legs: chain, AddTerminals: &off}, ctx},
+		"context": {calc.Shipment{WeightKg: 15000, Legs: chain}, calc.WithoutTerminals(ctx)},
+		"hubs":    {calc.Shipment{WeightKg: 15000, Legs: chain, Hubs: []calc.HubStop{{ID: "w", HubType: "warehouse"}}}, ctx},
+		"air":     {calc.Shipment{WeightKg: 15000, Legs: []calc.Leg{leg(calc.Road, "hgv", 50), leg(calc.Air, "air_freighter", 900), leg(calc.Road, "hgv", 50)}}, ctx},
+		"bulk":    {calc.Shipment{WeightKg: 15000, Legs: []calc.Leg{leg(calc.Road, "hgv", 50), leg(calc.Sea, "bulk_carrier", 900)}}, ctx},
+		"road":    {calc.Shipment{WeightKg: 15000, Legs: []calc.Leg{leg(calc.Road, "hgv", 50), leg(calc.Road, "van", 20)}}, ctx},
+	} {
+		if n, _ := sum(run(tc.s, tc.ctx)); n != 0 {
+			t.Errorf("%s: %d terminal handlings, want none", name, n)
+		}
+	}
+	// Road to rail: one.
+	if n, _ := sum(run(calc.Shipment{WeightKg: 15000, Legs: []calc.Leg{leg(calc.Road, "hgv", 50), {Mode: calc.Rail, VehicleType: "freight_train",
+		DistanceKm: 500, DistanceType: calc.DistSFD}}}, ctx)); n != 1 {
+		t.Errorf("road-rail: %d", n)
+	}
+}

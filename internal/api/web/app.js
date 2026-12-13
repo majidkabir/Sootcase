@@ -408,6 +408,7 @@ function buildShipment() {
     s.legs.push(l);
   });
   if (!$("#roadlegs").checked) s.add_road_legs = false;
+  if (!$("#terminals").checked) s.add_terminals = false;
   return s;
 }
 
@@ -488,7 +489,7 @@ function render(req, r) {
       how = `${fmt((f.ttw_g_per_tkm || 0) + (f.wtt_g_per_tkm || 0), 2)} g CO₂e per tonne-km. ${esc(f.source)}`;
     }
     if (l.factor_note) how += `<br>${esc(l.factor_note)}`;
-    const partName = { ferry: "by ferry", electrified: "on electrified track" };
+    const partName = { ferry: "by ferry", electrified: "on electrified track", not_electrified: "on track that isn't electrified", electrification_unknown: "on track without recorded electrification" };
     for (const p of l.parts || []) {
       const pf = p.factor || {};
       how += `<br>Includes ${fmt(p.distance_km, 0)} km ${partName[p.kind] || esc(p.kind)}: ${kg(p.wtw_kg)}, ` +
@@ -514,7 +515,7 @@ function render(req, r) {
       <td><strong>Hub</strong> ${esc(h.hub_type)}</td><td></td>
       <td>hub factor<br><span class="dtype ${esc(h.data_type)}">${esc(h.data_type)}</span></td>
       <td class="num">–</td><td class="num">–</td><td class="num"><strong>${kg(h.wtw_kg)}</strong></td></tr>
-      <tr class="how-row"><td colspan="6"><div class="how">${esc(h.source)}</div></td></tr>`).join("");
+      <tr class="how-row"><td colspan="6"><div class="how">${h.added ? `Added where the mode changes, for ${fmt(h.containers, 1)} containers. ` : ""}${esc(h.source)}</div></td></tr>`).join("");
 
   const share = Math.round(r.primary_data_share * 100);
   const added = r.legs.filter(l => l.added).length;
@@ -815,6 +816,7 @@ function reportQuery(format) {
   if ($("#riso").checked) q.set("declare_iso", "true");
   if ($("#rcat").value) q.set("scope3_category", $("#rcat").value);
   if (!$("#rroadlegs").checked) q.set("add_road_legs", "false");
+  if (!$("#rterminals").checked) q.set("add_terminals", "false");
   if (format) q.set("format", format);
   else { q.set("results", "true"); q.set("markdown", "true"); } // all downloads from one calculation
   return q.toString();
@@ -880,6 +882,7 @@ async function downloadILEAP() {
   if ($("#rfrom").value) q.set("period_from", $("#rfrom").value);
   if ($("#rto").value) q.set("period_to", $("#rto").value);
   if (!$("#rroadlegs").checked) q.set("add_road_legs", "false");
+  if (!$("#rterminals").checked) q.set("add_terminals", "false");
   btn.disabled = true; msg.textContent = "Making the iLEAP file…";
   let res, r;
   try {
@@ -1074,6 +1077,7 @@ async function compare(e, body) {
   }
   const q = new URLSearchParams({ plan: JSON.stringify(plan) });
   if (!$("#sroadlegs").checked) q.set("add_road_legs", "false");
+  if (!$("#sterminals").checked) q.set("add_terminals", "false");
   scenarioBusy = true;
   const buttons = [$("#ssubmit"), $("#sexample")], working = $("#sworking"), started = Date.now();
   buttons.forEach(b => b.disabled = true);

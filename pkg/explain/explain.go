@@ -480,6 +480,10 @@ func partName(k string) string {
 		return "ferry"
 	case calc.PartElectrified:
 		return "electrified track"
+	case calc.PartNotElectrified:
+		return "track that isn't electrified"
+	case calc.PartElectrificationUnknown:
+		return "track without recorded electrification"
 	}
 	return k
 }

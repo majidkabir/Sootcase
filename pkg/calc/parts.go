@@ -64,11 +64,12 @@ const (
 const DefaultFerryVehicle = "ropax"
 
 // LegPart is a part of a leg calculated differently from the rest of it:
-// a ferry crossing on a road leg, or the electrified track of a rail leg.
+// a ferry crossing on a road leg, or track of a rail leg run on another
+// traction (electrified, not electrified, or not recorded).
 // The leg's totals include its parts; the leg's own Method and Factor
 // describe the rest.
 type LegPart struct {
-	Kind       string  `json:"kind"` // PartFerry or PartElectrified
+	Kind       string  `json:"kind"` // PartFerry, PartElectrified, PartNotElectrified, PartElectrificationUnknown
 	Mode       Mode    `json:"mode"`
 	DistanceKm float64 `json:"distance_km"`
 	TonneKm    float64 `json:"tonne_km"`

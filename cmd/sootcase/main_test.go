@@ -159,7 +159,7 @@ func TestILEAP(t *testing.T) {
 	for _, x := range ex.TOCs {
 		ids[x["tocId"]] = true
 	}
-	if len(ex.Footprints) == 0 || !ids["dk_road_electric"] || len(ex.HOCs) != 3 || len(ex.Gaps) == 0 {
+	if len(ex.Footprints) == 0 || !ids["dk_road_electric"] || len(ex.HOCs) != 4 || len(ex.Gaps) == 0 {
 		t.Errorf("export: %d footprints, tocs %v, %d hocs, %d gaps", len(ex.Footprints), ids, len(ex.HOCs), len(ex.Gaps))
 	}
 	if _, e, code := run(t, "", "ileap"); code != 1 || !strings.Contains(e, "expected") {

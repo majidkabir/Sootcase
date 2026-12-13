@@ -1,13 +1,16 @@
 package calc
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 )
 
-// Terminal handlings at a change of mode, for route changes (recommendations,
-// scenarios) that add them.
+// Terminal handlings at a change of mode: Calculate adds one at each change
+// between legs that go through an intermodal terminal (addTerminals), and
+// route changes (recommendations, scenarios) add those their new legs need.
 //
 // GLEC Framework v3.3 counts hub operations at intermodal terminals per
 // container (Module 2, Table 3, p. 97); ISO 14083 makes transshipments part
@@ -128,4 +131,92 @@ func CarriedCargo(l Leg, shipmentCargo string, f *Factor) string {
 		return k
 	}
 	return ""
+}
+
+// AddedModeChange marks a terminal handling the calculator added at a
+// change of mode (HubResult.Added).
+const AddedModeChange = "mode_change"
+
+type noTerminals struct{}
+
+// WithoutTerminals makes Calculate count no terminal handlings at changes
+// of mode for shipments that don't say (Shipment.AddTerminals nil).
+func WithoutTerminals(ctx context.Context) context.Context {
+	return context.WithValue(ctx, noTerminals{}, true)
+}
+
+func (c Calculator) terminalsOn(ctx context.Context, s Shipment) bool {
+	if s.AddTerminals != nil {
+		return *s.AddTerminals
+	}
+	off, _ := ctx.Value(noTerminals{}).(bool)
+	return !off && !c.NoTerminals
+}
+
+// AddedTerminals is the number of terminal handlings Calculate added to r
+// at changes of mode.
+func AddedTerminals(r Result) int {
+	n := 0
+	for _, h := range r.Hubs {
+		if h.Added == AddedModeChange {
+			n++
+		}
+	}
+	return n
+}
+
+// addTerminals adds to res a handling at an intermodal terminal at each
+// change of mode between legs whose cargo goes through one (Unitised): ISO
+// 14083 counts hub operations in a transport chain's emissions, and GLEC
+// v3.3 gives intermodal terminals per container (Module 2, Table 3, p. 97;
+// temperature-controlled where a leg on either side carries such cargo).
+// Not when the shipment lists hubs itself (they say where its cargo is
+// handled) or turns it off, nor with a factor set that has no intermodal
+// terminal value; when the containers can't be counted, a warning says so.
+func (c Calculator) addTerminals(ctx context.Context, s Shipment, res *Result, tonnes float64) error {
+	if len(s.Hubs) > 0 || !c.terminalsOn(ctx, s) {
+		return nil
+	}
+	var at [][2]LegResult
+	for i := 1; i < len(res.Legs); i++ {
+		a, b := res.Legs[i-1], res.Legs[i]
+		if a.Mode != b.Mode && Unitised(a) && Unitised(b) {
+			at = append(at, [2]LegResult{a, b})
+		}
+	}
+	if len(at) == 0 {
+		return nil
+	}
+	if _, err := c.Factors.HubFactor(IntermodalTerminal); err != nil {
+		return nil // a factor set without GLEC's terminal value (a custom one): nothing to count with
+	}
+	n, rule, err := c.Containers(s, res.WeightKg)
+	if err != nil {
+		res.Warnings = append(res.Warnings, Warning{WarnTerminals,
+			fmt.Sprintf("%d terminal handling(s) at a change of mode not counted: %v", len(at), err)})
+		return nil
+	}
+	for k, ab := range at {
+		// The legs' cargo as calculated (a leg's own "average" stays ambient
+		// though the shipment's is temperature-controlled).
+		cargo := ""
+		for _, l := range ab {
+			if l.CargoType == "temperature_controlled" || FactorCargo(l.Factor) == "temperature_controlled" {
+				cargo = "temperature_controlled"
+			}
+		}
+		h, err := c.Hub(HubStop{ID: fmt.Sprintf("terminal-%d", k+1), HubType: IntermodalTerminal, Containers: n}, cargo, tonnes)
+		if err != nil {
+			return err
+		}
+		h.Added = AddedModeChange
+		what := fmt.Sprintf("Added: %s to %s at a terminal, %s containers (%s).", ab[0].Mode, ab[1].Mode, strconv.FormatFloat(round3(n), 'f', -1, 64), rule)
+		h.Note = strings.TrimSpace(what + " " + h.Note)
+		res.Hubs = append(res.Hubs, h)
+		res.WTWKg += h.WTWKg
+		if h.TTWKg != nil {
+			res.TTWKg += *h.TTWKg
+		}
+	}
+	return nil
 }

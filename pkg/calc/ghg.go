@@ -150,11 +150,7 @@ func ghgScopes(r Result) GHGScopes {
 		ttw, wtw := l.TTWKg, l.WTWKg
 		for _, p := range l.Parts {
 			ttw, wtw = ttw-p.TTWKg, wtw-p.WTWKg
-			electricity := 0.0
-			if p.Kind == PartElectrified || p.Method == MethodEnergy {
-				electricity = 1
-			}
-			add(electricity, p.TTWKg, p.WTWKg)
+			add(electricityShare(LegResult{Method: p.Method, Factor: p.Factor}), p.TTWKg, p.WTWKg)
 		}
 		add(electricityShare(l), ttw, wtw)
 	}

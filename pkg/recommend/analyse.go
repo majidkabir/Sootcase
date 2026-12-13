@@ -23,7 +23,10 @@ type analyser struct {
 	// nowTerminals counts the terminal changes of mode now; containers is
 	// the shipment's containers for terminal handlings (0: not counted,
 	// for the reason in noTerminals) and containerRule how it was set.
-	nowTerminals  int
+	nowTerminals int
+	// nowAdded is the terminal handlings Calculate added to the shipment
+	// now (calc.AddedTerminals): an option's own are left to it.
+	nowAdded      int
 	containers    float64
 	containerRule string
 	noTerminals   string
@@ -84,40 +87,62 @@ func (a *analyser) setContainers() {
 	a.containers, a.containerRule = n, rule
 }
 
-// addTerminals adds to r the terminal handlings it has beyond now, and
-// says so in a few words ("" if none).
+// addTerminals adds to r the terminal handlings it has beyond now that
+// Calculate didn't add itself, and returns all of r's terminal handlings
+// (Calculate's at its changes of mode and these) and a few words on those
+// beyond now ("" if none).
 func (a *analyser) addTerminals(cc calc.Calculator, r *calc.Result, main map[string]bool, cargo string) ([]calc.HubResult, string, error) {
-	extra := terminals(*r, main) - a.nowTerminals
-	if extra <= 0 {
-		return nil, "", nil
+	beyond := terminals(*r, main) - a.nowTerminals
+	// Both results count their own changes of mode when Calculate adds
+	// them: only the rest is added here.
+	extra := beyond - (calc.AddedTerminals(*r) - a.nowAdded)
+	hs := addedHubs(*r)
+	if beyond <= 0 && extra <= 0 {
+		return hs, "", nil
 	}
 	if a.containers <= 0 {
-		return nil, fmt.Sprintf("%d extra terminal handlings not counted: %s", extra, a.noTerminals), nil
+		return hs, fmt.Sprintf("%d extra terminal handlings not counted: %s", max(beyond, extra), a.noTerminals), nil
 	}
-	var hs []calc.HubResult
 	kg := 0.0
-	for k := range extra {
+	var added []calc.HubResult
+	for k := range max(extra, 0) {
 		h, err := cc.Hub(calc.HubStop{ID: fmt.Sprintf("added-terminal-%d", k+1), HubType: IntermodalTerminal, Containers: a.containers},
 			cargo, r.WeightKg/1000)
 		if err != nil {
 			return nil, "", err
 		}
-		hs = append(hs, h)
+		added = append(added, h)
 		kg += h.WTWKg
 		if h.TTWKg != nil && h.WTTKg != nil { // a hub value with a split, as in calc.Calculate
 			r.TTWKg += *h.TTWKg
 			r.WTTKg += *h.WTTKg
 		}
 	}
-	r.Hubs = append(r.Hubs, hs...)
+	r.Hubs = append(r.Hubs, added...)
 	r.WTWKg += kg
+	hs = append(hs, added...)
+	if beyond <= 0 {
+		return hs, "", nil
+	}
 	what := "terminal handlings"
-	if extra == 1 {
+	if beyond == 1 {
 		what = "terminal handling"
 	}
 	// No weight-dependent numbers here: results of shipments with the same
 	// legs are scaled by weight (rescale); the numbers are in Terminals.
-	return hs, fmt.Sprintf("%d extra %s (GLEC intermodal terminal, per TEU; %s)", extra, what, a.containerRule), nil
+	return hs, fmt.Sprintf("%d extra %s (GLEC intermodal terminal, per TEU; %s)", beyond, what, a.containerRule), nil
+}
+
+// addedHubs are the terminal handlings Calculate added to r at its changes
+// of mode.
+func addedHubs(r calc.Result) []calc.HubResult {
+	var hs []calc.HubResult
+	for _, h := range r.Hubs {
+		if h.Added == calc.AddedModeChange {
+			hs = append(hs, h)
+		}
+	}
+	return hs
 }
 
 func analyse(ctx context.Context, c calc.Calculator, s calc.Shipment, set Settings) ShipmentResult {
@@ -137,7 +162,9 @@ func analyse(ctx context.Context, c calc.Calculator, s calc.Shipment, set Settin
 		}
 	}
 	a.now = route(c, base)
+	a.now.Terminals = addedHubs(base)
 	a.nowTerminals = terminals(base, nil)
+	a.nowAdded = calc.AddedTerminals(base)
 	a.setContainers()
 	sr.Now = a.now
 	sr.Legs = s.Legs

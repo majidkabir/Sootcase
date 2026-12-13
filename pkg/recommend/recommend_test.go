@@ -119,9 +119,14 @@ func TestRoadToRail(t *testing.T) {
 		t.Fatalf("no rail option: %+v", res.Shipments[0])
 	}
 	// Rail from the rail terminal (Hamburg is 6 km from DEHAM), the road to
-	// it, and a terminal handling at each end of the rail leg.
+	// it, and a terminal handling at each end of the rail leg: Calculate
+	// counts the one from road to rail itself, the option adds the one at
+	// Munich, where the shipment ends.
 	rail, _ := c.Calculate(ctx, calc.Shipment{WeightKg: 20000, Legs: o.Legs})
-	want := base.WTWKg - rail.WTWKg - 2*2*18.2
+	if calc.AddedTerminals(rail) != 1 {
+		t.Errorf("legs recalculated: %d terminal handlings, want 1", calc.AddedTerminals(rail))
+	}
+	want := base.WTWKg - rail.WTWKg - 2*18.2
 	if !near(o.SavedKg, want) || !near(res.Shipments[0].Now.WTWKg, base.WTWKg) || o.SavedPct <= 0 || len(o.Terminals) != 2 {
 		t.Errorf("rail saving %v, want %v", o.SavedKg, want)
 	}
@@ -303,8 +308,13 @@ func TestOtherPort(t *testing.T) {
 		if o.SavedKg <= 0 {
 			t.Errorf("listed without a saving: %+v", o)
 		}
-		if len(o.Terminals) != 0 {
-			t.Errorf("another port adds no terminal handling: %+v", o.Terminals)
+		for _, h := range o.Terminals { // the sea-to-road handling is there now too
+			if h.Added != calc.AddedModeChange || strings.Contains(o.Summary, "terminal") {
+				t.Errorf("another port adds no terminal handling: %+v (%s)", o.Terminals, o.Summary)
+			}
+		}
+		if len(o.Terminals) != len(sr.Now.Terminals) {
+			t.Errorf("terminals %d, now %d", len(o.Terminals), len(sr.Now.Terminals))
 		}
 	}
 	for i := 1; i < len(sr.Options); i++ {
@@ -686,7 +696,7 @@ func TestOptionLegsRecalculate_Cargo(t *testing.T) {
 		if o == nil {
 			t.Fatalf("%+v: no option %v", tc, res.Shipments[0].Notes)
 		}
-		r, err := c.Calculate(ctx, calc.Shipment{ID: "s", WeightKg: 12000, CargoType: tc.ship, Legs: o.Legs, AddRoadLegs: ptr(false)})
+		r, err := c.Calculate(ctx, calc.Shipment{ID: "s", WeightKg: 12000, CargoType: tc.ship, Legs: o.Legs, AddRoadLegs: ptr(false), AddTerminals: ptr(false)})
 		if err != nil {
 			t.Fatal(err)
 		}
