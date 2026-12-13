@@ -204,12 +204,10 @@ func (c Calculator) legAirPollutants(l LegResult) *LegAirPollutants {
 	ps := []portion{}
 	for _, p := range l.Parts {
 		main.ttw -= p.TTWKg
-		what := "the ferry crossing"
-		if p.Kind != PartFerry {
-			what = "the electrified track"
-		}
+		what := map[string]string{PartFerry: "the ferry crossing", PartElectrified: "the electrified track",
+			PartNotElectrified: "the track that isn't electrified", PartElectrificationUnknown: "the track without recorded electrification"}[p.Kind]
 		ps = append(ps, portion{what: what, mode: p.Mode, method: p.Method, factor: p.Factor, ttw: p.TTWKg,
-			electric: p.Kind == PartElectrified || p.Method == MethodEnergy})
+			electric: p.Method == MethodEnergy || ElectricLeg(LegResult{Method: p.Method, Factor: p.Factor})})
 	}
 	ps = append([]portion{main}, ps...)
 	out := &LegAirPollutants{missing: map[string]bool{}}

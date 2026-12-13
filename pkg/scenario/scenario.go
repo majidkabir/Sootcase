@@ -793,7 +793,9 @@ func toRail(ctx context.Context, c calc.Calculator, s calc.Shipment, ch Change) 
 			}
 		}
 		// The terminal handlings rail adds (calc.TerminalHandlings), as hubs.
-		if extra := calc.TerminalHandlings(r, ids) - calc.TerminalHandlings(before, nil); extra > 0 {
+		// Hubs listed on the shipment turn Calculate's own off, so when it
+		// counted those now (calc.AddedTerminals), they are listed too.
+		if extra := calc.TerminalHandlings(r, ids) - calc.TerminalHandlings(before, nil) + calc.AddedTerminals(before); extra > 0 {
 			n, _, err := cc.Containers(s, before.WeightKg)
 			if err != nil {
 				terminalNote = fmt.Sprintf("terminal handlings at the rail terminals not counted: %v", err)

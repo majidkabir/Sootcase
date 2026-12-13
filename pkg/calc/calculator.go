@@ -89,6 +89,9 @@ type Calculator struct {
 	// RoadVehicle is the vehicle type of added road legs. Empty: the
 	// shipment's first road leg's, else DefaultRoadVehicle.
 	RoadVehicle string
+	// NoTerminals counts no terminal handlings at changes of mode for
+	// shipments that don't ask for them (Shipment.AddTerminals).
+	NoTerminals bool
 	// NoRoadLegs adds no road legs for shipments that don't ask for them
 	// (Shipment.AddRoadLegs); see connect.go.
 	NoRoadLegs bool
@@ -279,6 +282,9 @@ func (c Calculator) Calculate(ctx context.Context, s Shipment) (Result, error) {
 		if hr.TTWKg != nil {
 			res.TTWKg += *hr.TTWKg // a hub value with a split (an operator's HOC)
 		}
+	}
+	if err := c.addTerminals(ctx, s, &res, tonnes); err != nil {
+		return Result{}, err
 	}
 	// A hub value given as a WTW total only (GLEC's) adds to WTW and, for
 	// lack of a split, to neither TTW nor WTT.
@@ -529,9 +535,25 @@ func (c Calculator) onRoute(ctx context.Context, tonnes float64, leg Leg, rt Rou
 		leg.VehicleType, dieselNote = c.dieselTrain(leg, dieselKm)
 	}
 
+	// A default rail value of unknown traction, on a route whose track
+	// electrification is known: GLEC's electric and diesel values by track.
+	var tractionNote string
+	if leg.Mode == Rail {
+		var tp []LegPart
+		var err error
+		leg, mainKm, tp, tractionNote, err = c.tractionByTrack(tonnes, mainKm, dtype, leg, routeParts)
+		if err != nil {
+			return LegResult{}, err
+		}
+		parts = append(parts, tp...)
+	}
+
 	lr, err := c.main(tonnes, mainKm, dtype, leg)
 	if err != nil {
 		return LegResult{}, err
+	}
+	if tractionNote != "" {
+		lr.FactorNote = strings.TrimSpace(tractionNote + " " + lr.FactorNote)
 	}
 	if dieselNote != "" {
 		lr.FactorNote = strings.TrimSpace(dieselNote + " " + lr.FactorNote)
@@ -557,6 +579,96 @@ func (c Calculator) onRoute(ctx context.Context, tonnes float64, leg Leg, rt Rou
 	}
 	lr.Parts = parts
 	return lr, nil
+}
+
+// tractionByTrack splits a rail leg whose default value is GLEC's
+// "traction unknown" by the track its route uses, as the rail router reports
+// it from OpenStreetMap's electrified tags: electrified track takes GLEC's
+// electric value, track that isn't electrified the diesel one (the same
+// region and cargo), and track whose electrification isn't recorded keeps
+// traction unknown. GLEC gives values by traction where it is known (v3.3
+// Module 2, rail); here the track is taken as the train's traction. The
+// kind with the most km stays the leg's own (its returned leg and km); the
+// others become parts. Only for a leg calculated from a default value on a
+// vehicle type that isn't a dataset id: an id (e.g.
+// "glec/rail/eu/average_traction_unknown") is used as given.
+func (c Calculator) tractionByTrack(tonnes, dist float64, dtype string, leg Leg, routeParts map[string]float64) (Leg, float64, []LegPart, string, error) {
+	eKm, dKm := routeParts[PartElectrified], routeParts[PartNotElectrified]
+	if eKm+dKm <= 0 || leg.EnergyKWhPerTkm != 0 || leg.Fuel != nil || leg.OwnFactor != nil ||
+		leg.LoadFactor != 0 || leg.LoadTonnes != 0 || strings.Contains(leg.VehicleType, "/") {
+		return leg, dist, nil, "", nil
+	}
+	cp, _ := c.Factors.(CargoProvider)
+	final := func(vt string) (Factor, bool) { // the value main would take for vt
+		l := leg
+		l.VehicleType = vt
+		f, _, err := c.legFactor(l, dist)
+		if err == nil && cp != nil && leg.CargoType != "" {
+			f, _, err = cp.CargoFactor(Rail, f, leg.CargoType)
+		}
+		return f, err == nil
+	}
+	f0, _, err := c.legFactor(leg, dist)
+	if err != nil {
+		return leg, dist, nil, "", nil // main reports it
+	}
+	const unknown = "average_traction_unknown"
+	if f, ok := final(leg.VehicleType); !ok || !strings.Contains(f0.VehicleType, unknown) || !strings.Contains(f.VehicleType, unknown) {
+		return leg, dist, nil, "", nil
+	}
+	eID := strings.Replace(f0.VehicleType, unknown, "electric/average_mixed", 1)
+	dID := strings.Replace(f0.VehicleType, unknown, "diesel/average_mixed", 1)
+	fe, okE := final(eID)
+	fd, okD := final(dID)
+	if !okE || !okD || strings.Contains(fe.VehicleType, unknown) || strings.Contains(fd.VehicleType, unknown) {
+		return leg, dist, nil, "", nil
+	}
+	uKm := max(dist-eKm-dKm, 0)
+	kinds := []struct {
+		kind, vt, name string
+		km             float64
+	}{
+		{PartElectrified, eID, fe.VehicleType, eKm},
+		{PartNotElectrified, dID, fd.VehicleType, dKm},
+		{PartElectrificationUnknown, leg.VehicleType, "", uKm},
+	}
+	own := 0
+	for i, k := range kinds {
+		if k.km > kinds[own].km {
+			own = i
+		}
+	}
+	var parts []LegPart
+	var said []string
+	for i, k := range kinds {
+		if k.km <= 0 {
+			continue
+		}
+		switch k.kind {
+		case PartElectrified:
+			said = append(said, fmt.Sprintf("%.1f km of electrified track on %s", k.km, k.name))
+		case PartNotElectrified:
+			said = append(said, fmt.Sprintf("%.1f km of track that isn't electrified on %s", k.km, k.name))
+		default:
+			said = append(said, fmt.Sprintf("%.1f km of track without recorded electrification on the traction-unknown value", k.km))
+		}
+		if i == own {
+			continue
+		}
+		l := leg
+		l.VehicleType = k.vt
+		r, err := c.main(tonnes, k.km, dtype, l)
+		if err != nil {
+			return leg, dist, nil, "", err
+		}
+		parts = append(parts, LegPart{Kind: k.kind, Mode: Rail, DistanceKm: k.km, TonneKm: r.TonneKm,
+			TTWKg: r.TTWKg, WTTKg: r.WTWKg - r.TTWKg, WTWKg: r.WTWKg, Method: r.Method, DataType: r.DataType,
+			Factor: r.Factor, DAF: r.DAF, DAFSource: r.DAFSource})
+	}
+	leg.VehicleType = kinds[own].vt
+	note := "Traction from the track (electrification in OpenStreetMap): " + strings.Join(said, ", ") +
+		". GLEC gives rail values by traction; the track's electrification is taken as the train's."
+	return leg, kinds[own].km, parts, note, nil
 }
 
 // legFactor is the factor for a leg of km, by the leg's places where the

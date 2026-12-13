@@ -30,11 +30,15 @@ func Example() {
 	for _, l := range res.Legs {
 		fmt.Printf("%s: %.1f kg CO2e (%s, %s data)\n", l.LegID, l.WTWKg, l.Method, l.DataType)
 	}
+	for _, h := range res.Hubs { // a terminal handling where the mode changes
+		fmt.Printf("%s: %.1f kg CO2e (%s, %.1f containers)\n", h.HubID, h.WTWKg, h.HubType, h.Containers)
+	}
 	fmt.Printf("total: %.1f kg CO2e WTW, %.1f g/tkm\n", res.WTWKg, res.IntensityG)
 	// Output:
 	// truck: 435.0 kg CO2e (intensity, default data)
 	// ship: 49.3 kg CO2e (intensity, default data)
-	// total: 484.3 kg CO2e WTW, 47.5 g/tkm
+	// terminal-1: 21.8 kg CO2e (intermodal_terminal, 1.2 containers)
+	// total: 506.2 kg CO2e WTW, 47.5 g/tkm
 }
 
 // A leg with its own load factor and empty running uses the load model.

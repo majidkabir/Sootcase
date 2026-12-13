@@ -226,6 +226,18 @@ func (s *Server) limited(h http.HandlerFunc) http.HandlerFunc {
 				ctx = calc.WithoutRoadLegs(ctx)
 			}
 		}
+		// ?add_terminals=false: no terminal handlings counted at changes of
+		// mode for shipments that don't say (calc.Shipment.AddTerminals).
+		if v := r.URL.Query().Get("add_terminals"); v != "" {
+			add, err := boolParam(r.URL.Query(), "add_terminals")
+			if err != nil {
+				writeError(w, http.StatusBadRequest, err)
+				return
+			}
+			if !add {
+				ctx = calc.WithoutTerminals(ctx)
+			}
+		}
 		h(w, r.WithContext(ctx))
 	}
 }

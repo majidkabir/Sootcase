@@ -156,7 +156,8 @@ func groupKey(s calc.Shipment) (string, bool) {
 		Legs  []calc.Leg
 		Hubs  []calc.HubStop
 		Add   *bool
-	}{s.CargoType, s.Legs, s.Hubs, s.AddRoadLegs})
+		Terms *bool
+	}{s.CargoType, s.Legs, s.Hubs, s.AddRoadLegs, s.AddTerminals})
 	if err != nil {
 		return "", false
 	}
