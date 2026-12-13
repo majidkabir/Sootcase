@@ -1,0 +1,45 @@
+{
+  "name": "eu-mrv-2025",
+  "note": "Container ship factors from EU MRV data (Regulation (EU) 2015/757), reporting period 2025, as published by EMSA (THETIS-MRV, version 111 of 12-12-2026). Source: European Maritime Safety Agency; reproduction authorised with acknowledgement of the source. \"container_ship\" means the short-sea factor on legs under 2000 km and the deep-sea factor from 2000 km.",
+  "legs": [
+    {
+      "mode": "sea",
+      "vehicle_type": "container_ship/eu_mrv_2025/short_sea",
+      "ttw_g_per_tkm": 13.38,
+      "wtt_g_per_tkm": 3,
+      "source": "EU MRV 2025 (EMSA THETIS-MRV, version 111 of 12-12-2026): 380 short-sea container ships (at least 50% of their voyage CO2 between EU ports) with full-year reports, 435 billion tonne-km. TTW: all CO2e (CO2, CH4, N2O) they reported divided by their transport work (cargo mass x distance actually sailed). WTT: their fuel x DESNZ 2026 marine fuel oil well-to-tank (714.9 kg CO2e/t).",
+      "year": 2025,
+      "distance_basis": "actual"
+    },
+    {
+      "mode": "sea",
+      "vehicle_type": "container_ship/eu_mrv_2025/deep_sea",
+      "ttw_g_per_tkm": 5.59,
+      "wtt_g_per_tkm": 1.26,
+      "source": "EU MRV 2025 (EMSA THETIS-MRV, version 111 of 12-12-2026): 1848 deep-sea container ships (less than 50% of their voyage CO2 between EU ports) with full-year reports, 8355 billion tonne-km. TTW: all CO2e (CO2, CH4, N2O) they reported divided by their transport work (cargo mass x distance actually sailed). WTT: their fuel x DESNZ 2026 marine fuel oil well-to-tank (714.9 kg CO2e/t).",
+      "year": 2025,
+      "distance_basis": "actual"
+    }
+  ],
+  "hubs": null,
+  "fuels": null,
+  "vehicle_aliases": [
+    {
+      "mode": "sea",
+      "alias": "container_ship",
+      "vehicle_type": "container_ship/eu_mrv_2025/deep_sea",
+      "short_vehicle_type": "container_ship/eu_mrv_2025/short_sea",
+      "short_below_km": 2000
+    },
+    {
+      "mode": "sea",
+      "alias": "container_ship_short_sea",
+      "vehicle_type": "container_ship/eu_mrv_2025/short_sea"
+    },
+    {
+      "mode": "sea",
+      "alias": "container_ship_deep_sea",
+      "vehicle_type": "container_ship/eu_mrv_2025/deep_sea"
+    }
+  ]
+}

@@ -4,7 +4,7 @@
 // Regulation (EU) 2015/757, published by EMSA (THETIS-MRV). EMSA allows
 // reproduction with acknowledgement of the source.
 //
-//	go run ./tools/mrv -fetch -year 2024 -out pkg/factors/data/eu-mrv-2024.json
+//	go run ./tools/mrv -fetch -year 2025 -out pkg/factors/data/eu-mrv-2025.json
 //
 // Without -fetch it reads -in, the "EU MRV Publication of information"
 // workbook downloaded from https://mrv.emsa.europa.eu/#public/emission-report.

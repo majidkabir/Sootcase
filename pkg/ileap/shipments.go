@@ -694,8 +694,8 @@ func secondary(src string) (SourceRef, bool) {
 		return SourceRef{Name: "GLEC Framework", Version: "3.3"}, true
 	case strings.HasPrefix(src, "DESNZ 2026"):
 		return SourceRef{Name: "UK Government GHG Conversion Factors for Company Reporting (DESNZ)", Version: "2026"}, true
-	case strings.HasPrefix(src, "EU MRV 2024"):
-		return SourceRef{Name: "EU MRV (EMSA THETIS-MRV)", Version: "2024"}, true
+	case strings.HasPrefix(src, "EU MRV 20") && len(src) >= 11:
+		return SourceRef{Name: "EU MRV (EMSA THETIS-MRV)", Version: src[7:11]}, true
 	case strings.HasPrefix(src, "www.co2emissiefactoren.nl 2026"):
 		return SourceRef{Name: "CO2emissiefactoren.nl", Version: "2026"}, true
 	}

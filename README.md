@@ -52,7 +52,7 @@ open http://localhost:8080
 | `SEA_RESOLUTION_KM` | `20` | `5`, `10`, `20`, `50` or `100` |
 | `SOOTCASE_PORT` | `8080` | |
 | `SOOTCASE_BIND` | `127.0.0.1` | the address the port is published on; the API has no sign-in, so open it to the network (`0.0.0.0`) only behind your own proxy or firewall |
-| `SOOTCASE_FACTORS` | `desnz-2026,nl-iww-2026,eu-mrv-2024,glec-3.3` | as `-factors` |
+| `SOOTCASE_FACTORS` | `desnz-2026,nl-iww-2026,eu-mrv-2025,glec-3.3` | as `-factors` |
 
 Prepared data is kept in volumes and reused; changing the region re-prepares it. The maritime network (EUPL-1.2) is downloaded on your machine from a pinned SeaRoute commit and checked by SHA-256. A weekly CI job brings the whole stack up on a small region and checks that road and sea legs are actually routed.
 
@@ -480,10 +480,10 @@ Protections for running it on a network: at most `-max-concurrent` calculation r
 | `glec-3.3` | GLEC Framework v3.3 default values (Section 3 Module 2) and refrigerant GWPs (Module 3, Table 2), built by `tools/glec/build.py` |
 | `desnz-2026` | UK government GHG conversion factors 2026, imported from the official flat file |
 | `nl-iww-2026` | Inland waterway factors from the Dutch [CO2 emission factor list](https://www.co2emissiefactoren.nl/) 2026 (CE Delft STREAM 2020) |
-| `eu-mrv-2024` | Container ship factors from EU MRV data for 2024, published by EMSA |
+| `eu-mrv-2025` | Container ship factors from EU MRV data for 2025, published by EMSA |
 | `sample` | Placeholder values, for tests only |
 
-The default is `desnz-2026,nl-iww-2026,eu-mrv-2024,glec-3.3`: GLEC's aliases come last, so they win; the other datasets' vehicle types stay available by their full ids.
+The default is `desnz-2026,nl-iww-2026,eu-mrv-2025,glec-3.3`: GLEC's aliases come last, so they win; the other datasets' vehicle types stay available by their full ids.
 
 A dataset is JSON with `legs` (g CO2e/tkm), `hubs` (g CO2e/t or per container), `fuels` (kg CO2e/unit) and optional `load_models`, `dafs`, `distance_adjustments`, `vehicle_aliases`, `fuel_aliases`, `fuel_regions`, `regions`, `container_loads`, `cargo_types`, `cargo_variants`, `hub_cargo_variants` and `refrigerants`, each factor with its source and year, and a TTW/WTT split where the source gives one. See [`sample.json`](pkg/factors/data/sample.json) for the shape.
 
@@ -502,7 +502,7 @@ A dataset is JSON with `legs` (g CO2e/tkm), `hubs` (g CO2e/t or per container), 
 
 **Inland waterways** (`nl-iww-2026`): three bulk vessel classes (`barge_bulk_small`/`medium`/`large`, 300 t to 11,000 t) and four container vessels (`barge_container_40teu`, `96teu`, `208teu`, `348teu`). Factors are per *actual* tonne-km and include sailing empty. Give coordinates with [waterway routing](#inland-waterway-routing) set up, or the river distance as `distance_km`; a shortest feasible distance (`distance_type: sfd`) is used as is, since GLEC needs no DAF for inland waterways. Without routing, a leg with only coordinates is refused: a straight line would undercount a river route, and there's no default correction for it. Source: www.co2emissiefactoren.nl, free to use with attribution.
 
-**Container ships** (`eu-mrv-2024`): from what container ships calling at EU ports reported for 2024 under the EU MRV regulation (Regulation (EU) 2015/757): fuel, CO2e and transport work (cargo mass × distance actually sailed), per ship, as published by the European Maritime Safety Agency ([THETIS-MRV](https://mrv.emsa.europa.eu/#public/emission-report); reproduction authorised with acknowledgement of the source). Ships that emit at least half their voyage CO2 between EU ports count as short-sea (350 ships), the rest as deep-sea (1,643 ships); each factor is its fleet's total CO2e divided by its total transport work, so big ships weigh in by the work they do. Well-to-tank is the fuel they reported × DESNZ's marine fuel oil well-to-tank. Factors are per *actual* tonne-km, so a routed sea distance gets the GLEC sea DAF (× 1.15). In this dataset, `container_ship` means the short-sea factor on legs under 2,000 km and the deep-sea factor from 2,000 km (Sootcase's threshold, not a standard's); in the default layering GLEC's `container_ship` (trade lanes) wins, and `container_ship_short_sea` or `container_ship_deep_sea` choose the EU MRV factors. DESNZ's container ship factors by size stay available by their full ids (e.g. `cargo_ship/container_ship/8000_teu`). Rebuilt by `tools/mrv`.
+**Container ships** (`eu-mrv-2025`): from what container ships calling at EU ports reported for 2025 under the EU MRV regulation (Regulation (EU) 2015/757): fuel, CO2e and transport work (cargo mass × distance actually sailed), per ship, as published by the European Maritime Safety Agency ([THETIS-MRV](https://mrv.emsa.europa.eu/#public/emission-report); reproduction authorised with acknowledgement of the source). Ships that emit at least half their voyage CO2 between EU ports count as short-sea (380 ships), the rest as deep-sea (1,848 ships); each factor is its fleet's total CO2e divided by its total transport work, so big ships weigh in by the work they do. Well-to-tank is the fuel they reported × DESNZ's marine fuel oil well-to-tank. Factors are per *actual* tonne-km, so a routed sea distance gets the GLEC sea DAF (× 1.15). In this dataset, `container_ship` means the short-sea factor on legs under 2,000 km and the deep-sea factor from 2,000 km (Sootcase's threshold, not a standard's); in the default layering GLEC's `container_ship` (trade lanes) wins, and `container_ship_short_sea` or `container_ship_deep_sea` choose the EU MRV factors. DESNZ's container ship factors by size stay available by their full ids (e.g. `cargo_ship/container_ship/8000_teu`). Rebuilt by `tools/mrv`.
 
 Why: DESNZ's container ship factors (about 20 g CO2e per tonne-km on average, 15.5 g for the largest ships) gave Shanghai → Hamburg about 2.4× the highest of six calculators compared in Schramm & Lehner (2024); the deep-sea factor from EU MRV is in their range.
 

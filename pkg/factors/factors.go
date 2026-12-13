@@ -27,7 +27,7 @@ import (
 // define the same alias, so the short vehicle types (hgv_artic, freight_train,
 // container_ship, ...) mean GLEC's values; the other datasets' vehicle types
 // stay available by their full ids.
-const Default = "desnz-2026,nl-iww-2026,eu-mrv-2024,glec-3.3"
+const Default = "desnz-2026,nl-iww-2026,eu-mrv-2025,glec-3.3"
 
 //go:embed data/*.json data/grid/*.json
 var embedded embed.FS
