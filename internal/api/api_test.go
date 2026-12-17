@@ -16,6 +16,7 @@ import (
 	"github.com/majidkabir/sootcase/pkg/distance"
 	"github.com/majidkabir/sootcase/pkg/factors"
 	"github.com/majidkabir/sootcase/pkg/places"
+	"github.com/majidkabir/sootcase/pkg/vessels"
 )
 
 func newTestServer(t *testing.T) *httptest.Server {
@@ -514,5 +515,50 @@ func TestCalculate_UnusedFieldsRefused(t *testing.T) {
 		if name == "teu_net_tonnes + weight" && !strings.Contains(fmt.Sprint(out["error"]), "go with teu") {
 			t.Errorf("teu message: %v", out["error"])
 		}
+	}
+}
+
+func TestVessels(t *testing.T) {
+	ships, err := vessels.Default()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ds, err := factors.Open(factors.Default)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer((&Server{Calc: calc.Calculator{Factors: ds, Distances: ds.Distances(), Vessels: ships}}).Handler())
+	defer srv.Close()
+	resp, err := http.Get(srv.URL + "/v1/vessels?q=hmm%20copenhagen&limit=2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vr VesselsResponse
+	if err := json.NewDecoder(resp.Body).Decode(&vr); err != nil || resp.StatusCode != 200 || len(vr.Vessels) == 0 || vr.Vessels[0].IMO != "9863302" {
+		t.Fatalf("%d %+v %v", resp.StatusCode, vr, err)
+	}
+	resp.Body.Close()
+	body := `{"id":"s","weight_kg":10000,"legs":[{"id":"sea","mode":"sea","vessel_imo":"IMO 9863302","distance_km":1000,"distance_type":"actual"}]}`
+	resp, err = http.Post(srv.URL+"/v1/calculate", "application/json", strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var r calc.Result
+	if err := json.NewDecoder(resp.Body).Decode(&r); err != nil || resp.StatusCode != 200 || r.Legs[0].Vessel == nil || r.Legs[0].Vessel.Name != "HMM COPENHAGEN" {
+		t.Fatalf("%d %+v %v", resp.StatusCode, r, err)
+	}
+	resp.Body.Close()
+	for _, b := range []string{
+		`{"id":"s","weight_kg":10000,"legs":[{"id":"sea","mode":"sea","vessel_imo":"9863303","distance_km":1000}]}`,
+		`{"id":"s","weight_kg":10000,"legs":[{"id":"r","mode":"road","vehicle_type":"hgv_artic","vessel_imo":"9863302","distance_km":100}]}`,
+	} {
+		resp, err := http.Post(srv.URL+"/v1/calculate", "application/json", strings.NewReader(b))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != 422 {
+			t.Errorf("%s: %d", b, resp.StatusCode)
+		}
+		resp.Body.Close()
 	}
 }

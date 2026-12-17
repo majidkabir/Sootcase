@@ -217,7 +217,7 @@ h3.sub { font-size: 1rem; margin: 22px 0 8px; }
 .report-table td.num, .report-table th.num { white-space: nowrap; }
 .report-table.long-names td:first-child { overflow-wrap: anywhere; }
 .report-table td:first-child { min-width: 6.5em; }
-.place { position: relative; }
+.place, .shipbox { position: relative; }
 .suggest { position: absolute; z-index: 10; left: 0; top: 100%; min-width: 100%; width: max-content; max-width: min(360px, calc(100vw - 32px)); margin: 2px 0 0; padding: 4px 0; list-style: none;
   background: var(--sheet); border: 1px solid var(--rule); border-radius: 4px; box-shadow: 0 6px 18px rgb(0 0 0 / .15);
   max-height: 320px; overflow-y: auto; }

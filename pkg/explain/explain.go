@@ -335,6 +335,9 @@ func intensitySteps(group string, l calc.LegResult, in calc.Leg, t, km, tkm, ttw
 		switch l.DataType {
 		case calc.DataPrimary:
 			basis, kind = []string{bPrimary, bDataCats}, "The operator's own intensity (primary data)"
+			if l.Vessel != nil {
+				kind = "The ship's own reported intensity (primary data)"
+			}
 		case calc.DataModelled:
 			basis, kind = []string{bModel, bDataCats}, "The operator's own intensity (modelled data)"
 		}

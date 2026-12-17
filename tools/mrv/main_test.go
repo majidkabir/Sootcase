@@ -56,3 +56,29 @@ func TestFleet(t *testing.T) {
 		t.Error("no header accepted")
 	}
 }
+
+func TestShips(t *testing.T) {
+	hdr := []string{"IMO Number", "Name", "Ship type", "Total fuel consumption [m tonnes]", "Total CO₂ emissions [m tonnes]",
+		"Total CO₂eq emissions [m tonnes]", "CO₂ emissions per distance [kg CO₂ / n mile]", "CO₂ emissions per transport work (mass) [g CO₂ / m tonnes · n miles]"}
+	rows := [][]string{
+		{"Ship"}, hdr,
+		// 1,000 t fuel, 3,150 t CO2, 3,200 t CO2e; 10 g/t·nm -> 315e6 t·nm = 583.38e6 tkm; 200 kg/nm -> 20,000 t cargo.
+		{"9811000", " A ", "Container ship", "1000", "3150", "3200", "200", "10"},
+		{"9074729", "B", "Bulk carrier", "100", "315", "320", "300", "30"},
+		{"9074731", "C", "Ro-pax ship", "100", "315", "320", "300", "30"},       // carries passengers: left out
+		{"9074743", "D", "Oil tanker", "10", "31.5", "32", "1000", "0.001"},     // a million tonnes of cargo: bad data
+		{"9811000", "A", "Container ship", "1000", "3150", "3200", "200", "10"}, // twice: the first counts
+	}
+	l, err := ships(rows, 2025, "v1", 700)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(l.Ships) != 2 || l.Ships[1].IMO != "9811000" || l.Ships[1].Name != "A" || l.Ships[0].Type != "Bulk carrier" {
+		t.Fatalf("%+v", l.Ships)
+	}
+	a := l.Ships[1]
+	tkm := 315e6 * nmKm
+	if a.TTW != round2(3200e6/tkm) || a.WTT != round2(1000*700*1000/tkm) || a.CargoT != 20000 || a.CO2eT != 3200 || a.MTkm != 583.38 {
+		t.Fatalf("%+v", a)
+	}
+}

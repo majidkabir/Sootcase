@@ -101,6 +101,9 @@ type Calculator struct {
 	// Combined Transport Directive 92/106/EEC describes combined transport:
 	// road to the nearest suitable rail station).
 	NearestTerminal bool
+	// Vessels gives sea legs that name their ship (Leg.VesselIMO) the
+	// ship's own reported intensity (optional).
+	Vessels VesselProvider
 	// RetryWaits are the pauses before CalculateRetrying tries again after
 	// a temporary failure (nil: DefaultRetryWaits; empty: no retries).
 	RetryWaits []time.Duration
@@ -162,6 +165,7 @@ var (
 // A leg is calculated by the first of these its input asks for:
 //
 //	own factor   (leg.OwnFactor, primary data)        the carrier's own g/tkm
+//	ship         (leg.VesselIMO, primary data)        the ship's own reported g/tkm
 //	energy       (leg.EnergyKWhPerTkm, modelled)      kWh/tkm x the country's grid
 //	fuel         (leg.Fuel, primary data)             measured fuel x its factor
 //	load model   (leg.LoadFactor or LoadTonnes)       the vehicle at that load
@@ -716,6 +720,18 @@ func (c Calculator) main(tonnes, dist float64, dtype string, leg Leg) (LegResult
 	if leg.OwnFactor != nil {
 		return c.ownLeg(lr, leg, tonnes, dist, dtype)
 	}
+	vesselNote := ""
+	if leg.VesselIMO != "" {
+		vr, note, ok, err := c.vesselLeg(lr, leg, tonnes, dist, dtype)
+		if err != nil {
+			return LegResult{}, err
+		}
+		if ok {
+			vr.FactorNote = note
+			return vr, nil
+		}
+		vesselNote = note
+	}
 	if leg.EnergyKWhPerTkm != 0 || leg.Fuel != nil {
 		// Energy per tonne-km and the shipment's share of measured fuel
 		// take the leg's tonne-km as they are: no factor says what kind of
@@ -745,7 +761,7 @@ func (c Calculator) main(tonnes, dist float64, dtype string, leg Leg) (LegResult
 	if err != nil {
 		return LegResult{}, err
 	}
-	lr.FactorNote = note
+	lr.FactorNote = strings.TrimSpace(vesselNote + " " + note)
 	if cp, ok := c.Factors.(CargoProvider); ok && leg.CargoType != "" {
 		var note string
 		if f, note, err = cp.CargoFactor(leg.Mode, f, leg.CargoType); err != nil {
@@ -781,13 +797,13 @@ func oneMethod(leg Leg) error {
 		return fmt.Errorf("%w: give load_factor or load_tonnes, not both", ErrInvalidLoad)
 	}
 	methods := 0
-	for _, set := range []bool{leg.Fuel != nil, leg.LoadFactor != 0 || leg.LoadTonnes != 0, leg.EnergyKWhPerTkm != 0, leg.OwnFactor != nil} {
+	for _, set := range []bool{leg.Fuel != nil, leg.LoadFactor != 0 || leg.LoadTonnes != 0, leg.EnergyKWhPerTkm != 0, leg.OwnFactor != nil, leg.VesselIMO != ""} {
 		if set {
 			methods++
 		}
 	}
 	if methods > 1 {
-		return fmt.Errorf("%w: a leg takes one of fuel, a load (load_factor or load_tonnes), energy_kwh_per_tkm and own_factor, not several", ErrInvalidInput)
+		return fmt.Errorf("%w: a leg takes one of fuel, a load (load_factor or load_tonnes), energy_kwh_per_tkm, own_factor and vessel_imo, not several", ErrInvalidInput)
 	}
 	return nil
 }

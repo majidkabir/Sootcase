@@ -174,6 +174,7 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, http.StatusOK, s.Factors)
 	})
 	mux.HandleFunc("GET /v1/places", s.places)
+	mux.HandleFunc("GET /v1/vessels", s.vessels)
 	mux.HandleFunc("POST /v1/calculate", s.limited(s.calculate))
 	mux.HandleFunc("POST /v1/calculate/batch", s.limited(s.calculateBatch))
 	mux.HandleFunc("POST /v1/report", s.limited(s.report))
@@ -411,6 +412,46 @@ func (s *Server) places(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "public, max-age=86400")
 	writeJSON(w, http.StatusOK, PlacesResponse{Places: res})
+}
+
+// VesselsResponse is the body returned by GET /v1/vessels.
+type VesselsResponse struct {
+	Vessels []calc.Vessel `json:"vessels"`
+}
+
+// VesselSearcher finds ships by name or IMO number (pkg/vessels.List).
+type VesselSearcher interface {
+	Search(q string, limit int) []calc.Vessel
+}
+
+// vessels finds ships with their own reported values, for legs that name
+// their ship (vessel_imo): ?q= a name or IMO number, &limit= (1-50, 10).
+func (s *Server) vessels(w http.ResponseWriter, r *http.Request) {
+	vs, ok := s.Calc.Vessels.(VesselSearcher)
+	if !ok {
+		writeError(w, http.StatusNotFound, errors.New("no ship list loaded"))
+		return
+	}
+	q := r.URL.Query()
+	if len(q.Get("q")) > 100 {
+		writeError(w, http.StatusBadRequest, errors.New("q is too long"))
+		return
+	}
+	limit := 10
+	if v := q.Get("limit"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, errors.New("limit must be a whole number"))
+			return
+		}
+		limit = max(1, min(n, 50))
+	}
+	res := vs.Search(q.Get("q"), limit)
+	if res == nil {
+		res = []calc.Vessel{}
+	}
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	writeJSON(w, http.StatusOK, VesselsResponse{Vessels: res})
 }
 
 // BatchRequest is the body of POST /v1/calculate/batch.

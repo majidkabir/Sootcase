@@ -19,6 +19,7 @@ import (
 	"github.com/majidkabir/sootcase/pkg/distance"
 	"github.com/majidkabir/sootcase/pkg/factors"
 	"github.com/majidkabir/sootcase/pkg/places"
+	"github.com/majidkabir/sootcase/pkg/vessels"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
@@ -211,8 +212,12 @@ func (c *common) calculator() (calc.Calculator, *factors.Dataset, error) {
 	if len(routed) > 0 {
 		dist = distance.ByMode{Providers: routed, Fallback: dist}
 	}
+	ships, err := vessels.Default()
+	if err != nil {
+		return calc.Calculator{}, nil, err
+	}
 	return calc.Calculator{Factors: ds, Distances: dist, FerryVehicle: c.ferryVehicle, Places: places.Codes{},
-		NoRoadLegs: !c.roadLegs, NoTerminals: !c.terminals, RoadVehicle: c.roadVehicle}, ds, nil
+		NoRoadLegs: !c.roadLegs, NoTerminals: !c.terminals, RoadVehicle: c.roadVehicle, Vessels: ships}, ds, nil
 }
 
 func (c *common) loadSea() (*distance.SeaNetwork, error) {

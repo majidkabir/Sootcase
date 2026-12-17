@@ -209,7 +209,7 @@ function choose(sel, scope = sel.closest(".row")) {
 // methodOf tells which way of calculating a leg's values ask for.
 function methodOf(v) {
   const has = (...names) => names.some(n => v[n] !== undefined && v[n] !== "");
-  return has("fuel") ? "fuel" : has("own_wtw", "own_source") ? "own" : has("energy_kwh_per_tkm") ? "energy" :
+  return has("fuel") ? "fuel" : has("own_wtw", "own_source") ? "own" : has("vessel_imo") ? "vessel" : has("energy_kwh_per_tkm") ? "energy" :
     has("load_tonnes", "load_factor", "empty_trip_factor", "repositioning_km") ? "load" : "default";
 }
 
@@ -290,6 +290,7 @@ function addLeg(values = {}) {
   if (values.country) country.dataset.want = values.country;
   fillCountry(country);
   node.querySelectorAll(".place").forEach(el => placeSearch(el, node));
+  shipSearch(node);
   node.querySelector(".remove").addEventListener("click", () => { node.remove(); renumber(); });
   legsEl.appendChild(node);
   renumber();
@@ -356,6 +357,61 @@ function placeSearch(box, leg) {
   input.addEventListener("blur", () => setTimeout(close, 100));
 }
 
+// ---- Ship search ----
+// A ship with its own reported values (GET v1/vessels), by name or IMO
+// number; the hidden vessel_imo field holds the choice.
+function shipSearch(leg) {
+  const box = leg.querySelector(".shipbox");
+  const input = box.querySelector('[name="vessel_q"]'), list = box.querySelector("ul"), imo = box.querySelector('[name="vessel_imo"]');
+  const hint = leg.querySelector(".ship-hint");
+  list.id = input.id + "-list";
+  input.setAttribute("aria-controls", list.id);
+  let items = [], active = -1, timer = 0, seq = 0;
+  const g = v => v.toLocaleString(LOC, { maximumFractionDigits: 2 });
+  const close = () => { list.hidden = true; input.setAttribute("aria-expanded", "false"); active = -1; };
+  const highlight = i => {
+    active = i;
+    [...list.children].forEach((li, j) => li.setAttribute("aria-selected", j === i ? "true" : "false"));
+    if (list.children[i]) list.children[i].scrollIntoView({ block: "nearest" });
+  };
+  const describe = v => `${v.name}, IMO ${v.imo}: ${v.ship_type}, ${g(v.wtw_g_per_tkm)} g CO₂e per tonne-km well-to-wheel in ${v.year}, ${Math.round(v.cargo_t).toLocaleString(LOC)} t of cargo on board on average.`;
+  const choose = v => {
+    input.value = `${v.name} (IMO ${v.imo})`;
+    imo.value = v.imo;
+    hint.textContent = describe(v);
+    close();
+  };
+  if (imo.value) input.value = `IMO ${imo.value}`;
+  async function search() {
+    const q = input.value.trim();
+    if (q.length < 2) { close(); return; }
+    const my = ++seq;
+    let res;
+    try {
+      res = await (await fetch(`v1/vessels?limit=8&q=${encodeURIComponent(q)}`)).json();
+    } catch { return; }
+    if (my !== seq) return;
+    items = res.vessels || [];
+    list.innerHTML = items.length ? items.map((v, i) => `<li role="option" id="${list.id}-${i}">${esc(v.name)}<span class="code">IMO ${esc(v.imo)}</span>
+        <span class="where">${esc(v.ship_type)} · ${esc(g(v.wtw_g_per_tkm))} g CO₂e/tkm</span></li>`).join("")
+      : `<li class="none">No ship with an EU report found. A ship that never calls at EU ports has none: use a default value.</li>`;
+    [...list.querySelectorAll("li[role=option]")].forEach((li, i) => li.addEventListener("mousedown", e => { e.preventDefault(); choose(items[i]); }));
+    list.hidden = false; input.setAttribute("aria-expanded", "true"); highlight(items.length ? 0 : -1);
+  }
+  input.addEventListener("input", () => {
+    imo.value = ""; hint.textContent = ""; // the old ship no longer applies
+    clearTimeout(timer); timer = setTimeout(search, 180);
+  });
+  input.addEventListener("keydown", e => {
+    if (list.hidden || !items.length) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); highlight((active + 1) % items.length); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); highlight((active - 1 + items.length) % items.length); }
+    else if (e.key === "Enter" && active >= 0) { e.preventDefault(); choose(items[active]); }
+    else if (e.key === "Escape") close();
+  });
+  input.addEventListener("blur", () => setTimeout(close, 100));
+}
+
 function renumber() {
   [...legsEl.children].forEach((leg, i) => {
     leg.querySelector("h3").textContent = `Leg ${i + 1}`;
@@ -404,6 +460,9 @@ function buildShipment() {
     } else if (method === "own") {
       l.own_factor = { wtw_g_per_tkm: num(f("own_wtw")) || 0, ttw_g_per_tkm: num(f("own_ttw")), source: f("own_source").value.trim() };
       if (f("own_basis").value) l.own_factor.distance_basis = f("own_basis").value;
+    } else if (method === "vessel") {
+      // The ship picked, or an IMO number typed in.
+      l.vessel_imo = f("vessel_imo").value || f("vessel_q").value.trim();
     }
     s.legs.push(l);
   });
@@ -503,7 +562,8 @@ function render(req, r) {
         `Give energy per tonne-km and a country to calculate the electrified part on the grid.`;
     }
     const vt = f.vehicle_type || l.vehicle_type || info.req.vehicle_type || "";
-    const vname = vehicleLabels[info.req.vehicle_type] || vehicleLabels[l.vehicle_type] || "";
+    const vname = l.vessel ? `${l.vessel.name} (IMO ${l.vessel.imo}), ${l.vessel.ship_type}` :
+      vehicleLabels[info.req.vehicle_type] || vehicleLabels[l.vehicle_type] || "";
     if (l.note) how = `<div class="note">${esc(l.note)}</div>` + how;
     return `<tr>
       <td><strong>${info.name}</strong> ${esc(modeName[l.mode] || "")}${l.added ? `<br><span class="dtype added">added</span>` : ""}</td>

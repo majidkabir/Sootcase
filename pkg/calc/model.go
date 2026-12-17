@@ -72,6 +72,12 @@ type Leg struct {
 	// OwnFactor is the carrier's or your own intensity for this leg, used
 	// instead of a default value (primary data, ISO 14083 7.2.3).
 	OwnFactor *OwnFactor `json:"own_factor,omitempty"`
+	// VesselIMO (sea legs) names the ship by its IMO number: the leg takes
+	// that ship's own intensity from its yearly EU MRV report (see
+	// VesselProvider), primary data for a year of the ship's operation.
+	// A ship without a report takes VehicleType's default value, with a
+	// note.
+	VesselIMO string `json:"vessel_imo,omitempty"`
 	// Vehicle (road legs) routes the leg on roads this truck may use: its
 	// size, weight and dangerous goods (see Vehicle). Routed legs only.
 	Vehicle *Vehicle `json:"vehicle,omitempty"`
@@ -291,6 +297,9 @@ type LegResult struct {
 	Factor          *Factor     `json:"factor,omitempty"`
 	FuelFactor      *FuelFactor `json:"fuel_factor,omitempty"`
 	AllocationShare float64     `json:"allocation_share,omitempty"`
+	// Vessel is the ship whose own reported intensity the leg used
+	// (Leg.VesselIMO).
+	Vessel *Vessel `json:"vessel,omitempty"`
 	// Set for the load model method: the inputs used.
 	// LoadFactor is the load as a share of PayloadT, the model's payload
 	// ("100% laden"); LoadTonnes is set when the input gave tonnes.
