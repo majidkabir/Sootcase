@@ -22,6 +22,7 @@
 //	energy_kwh_per_tkm, country                     leg, energy method
 //	own_wtw_g_per_tkm, own_ttw_g_per_tkm, own_factor_source, own_distance_basis
 //	                                                leg, the carrier's or your own intensity (primary data)
+//	vessel_imo                                      sea leg, the ship's IMO number: its own reported intensity
 //	fuel_unit, fuel_wtw_kg_per_unit, fuel_ttw_kg_per_unit, fuel_factor_source, fuel_biogenic_co2_kg_per_unit
 //	                                                leg, the supplier's or your own fuel emission factor
 //	hub_id, hub_type                                hub stop
@@ -330,6 +331,7 @@ func addRow(s *calc.Shipment, row rowReader) error {
 	leg.EnergyKWhPerTkm = get("energy_kwh_per_tkm")
 	leg.Country = row.str("country")
 	leg.CargoType = row.str("leg_cargo_type")
+	leg.VesselIMO = row.str("vessel_imo")
 	// A way of calculating is on when any of its cells is filled, so a
 	// half-filled one is refused (as in JSON), not silently left out.
 	ownFuel := row.any("fuel_factor_source", "fuel_wtw_kg_per_unit", "fuel_ttw_kg_per_unit", "fuel_biogenic_co2_kg_per_unit", "fuel_unit")
@@ -381,7 +383,7 @@ func (r rowReader) str(name string) string {
 var legColumns = []string{"mode", "vehicle_type", "distance_type", "distance_km", "from_code", "from_lat", "from_lon",
 	"to_code", "to_lat", "to_lon", "country", "empty_trip_factor", "energy_kwh_per_tkm", "fuel", "fuel_amount", "fuel_unit",
 	"fuel_wtw_kg_per_unit", "fuel_ttw_kg_per_unit", "fuel_factor_source", "leg_cargo_type", "load_factor", "load_tonnes",
-	"own_distance_basis", "own_factor_source", "own_ttw_g_per_tkm", "own_wtw_g_per_tkm", "repositioning_km", "vehicle_tonne_km"}
+	"own_distance_basis", "own_factor_source", "own_ttw_g_per_tkm", "own_wtw_g_per_tkm", "repositioning_km", "vehicle_tonne_km", "vessel_imo"}
 
 // thousands is a number with dots between groups of three digits: in a
 // file separated by semicolons it may be 12.000 = 12,000 as a spreadsheet

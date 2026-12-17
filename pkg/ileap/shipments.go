@@ -417,7 +417,7 @@ func (b *builder) legTOC(l calc.LegResult, teu float64) (string, []SourceRef) {
 		if l.DAF > 0 && l.DAF != 1 {
 			comment += fmt.Sprintf("; distance adjustment x %s (%s)", dec(l.DAF), l.DAFSource)
 		}
-		if s, ok := secondary(f.Source); ok {
+		if s, ok := secondary(f.Source); ok && f.DataType != calc.DataPrimary { // a ship's own report is primary data, not a secondary source
 			srcs = append(srcs, s)
 		}
 		if f.DataType == "" || f.DataType == calc.DataDefault {

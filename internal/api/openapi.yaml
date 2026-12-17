@@ -54,6 +54,24 @@ paths:
                     type: array
                     items: { $ref: "#/components/schemas/Place" }
         "400": { $ref: "#/components/responses/Error" }
+  /v1/vessels:
+    get:
+      summary: Find cargo ships with their own reported values, for legs that name their ship (vessel_imo)
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string }, description: "Ship name (any part) or IMO number, e.g. hmm copenhagen, 9863302" }
+        - { name: limit, in: query, schema: { type: integer, default: 10, maximum: 50 } }
+      responses:
+        "200":
+          description: Matching ships, closest first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  vessels:
+                    type: array
+                    items: { $ref: "#/components/schemas/Vessel" }
+        "400": { $ref: "#/components/responses/Error" }
   /v1/calculate:
     post:
       summary: Calculate emissions for one shipment
@@ -574,7 +592,22 @@ components:
           type: string
           description: ISO 3166-1 alpha-3 country whose grid powers the leg, e.g. DNK
         own_factor: { $ref: "#/components/schemas/OwnFactor" }
+        vessel_imo:
+          type: string
+          example: "9863302"
+          description: "Sea legs (since v0.25.0): the ship's IMO number (seven digits; \"IMO 9863302\" too). The leg takes the ship's own intensity from its full-year EU MRV report (primary data: a year of that ship's operation; GET /v1/vessels finds ships), per tonne-km actually sailed, so a routed distance takes GLEC's sea adjustment (x 1.15). One way of calculating with fuel, a load, energy and own_factor. A ship with no report in the list takes vehicle_type's default value, with a factor_note; without vehicle_type it is refused (422), as is a number that is not an IMO number (check digit)."
         vehicle: { $ref: "#/components/schemas/Vehicle" }
+    Vessel:
+      type: object
+      description: A ship and its own values from its full-year EU MRV report (Regulation (EU) 2015/757, published by EMSA).
+      properties:
+        imo: { type: string, example: "9863302" }
+        name: { type: string, example: HMM COPENHAGEN }
+        ship_type: { type: string, example: Container ship }
+        year: { type: integer, example: 2025 }
+        cargo_t: { type: number, description: Average cargo on board, tonnes }
+        ttw_g_per_tkm: { type: number, description: All the CO2e it reported per tonne-km actually sailed }
+        wtw_g_per_tkm: { type: number, description: TTW plus well-to-tank from its fuel }
     Vehicle:
       type: object
       description: "Road legs (since v0.15.0): the truck, so that the route keeps to roads it may use (OpenStreetMap's hgv access, maxheight, maxwidth, maxlength, maxweight, maxaxleload and hazmat tags; see README, Truck restrictions). Every field is optional; one left out puts no limit for it. Routing is built for one truck profile (4.0 m, 2.60 m, 18.75 m, 40 t, 11.5 t per axle), so any vehicle gets the roads that profile may use, and a vehicle beyond it is refused (422). vehicle_type still picks the emission factors. A value out of range: 400."
@@ -741,6 +774,7 @@ components:
         factor: { $ref: "#/components/schemas/Factor" }
         fuel_factor: { $ref: "#/components/schemas/FuelFactor" }
         allocation_share: { type: number }
+        vessel: { $ref: "#/components/schemas/Vessel" }
         route_parts_km:
           type: object
           additionalProperties: { type: number }

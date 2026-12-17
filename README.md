@@ -372,6 +372,7 @@ Not taken into account (also in every result): transit times and costs; whether 
 | `repositioning_km` | leg, trucks: empty km for this trip |
 | `energy_kwh_per_tkm`, `country` | leg, energy method |
 | `own_wtw_g_per_tkm`, `own_ttw_g_per_tkm`, `own_factor_source`, `own_distance_basis` | leg, the carrier's or your own intensity (primary data) |
+| `vessel_imo` | sea leg, the ship's IMO number: its own intensity from its EU MRV report (primary data) |
 | `fuel_unit`, `fuel_wtw_kg_per_unit`, `fuel_ttw_kg_per_unit`, `fuel_factor_source`, `fuel_biogenic_co2_kg_per_unit` | leg with `fuel`, the supplier's emission factor |
 | `hub_id`, `hub_type`, `hub_containers` | hub stop (row is a hub when `hub_type` is set; a hub row with leg cells filled is refused); containers for per-container hub types only |
 
@@ -504,6 +505,8 @@ A dataset is JSON with `legs` (g CO2e/tkm), `hubs` (g CO2e/t or per container), 
 
 **Container ships** (`eu-mrv-2025`): from what container ships calling at EU ports reported for 2025 under the EU MRV regulation (Regulation (EU) 2015/757): fuel, CO2e and transport work (cargo mass × distance actually sailed), per ship, as published by the European Maritime Safety Agency ([THETIS-MRV](https://mrv.emsa.europa.eu/#public/emission-report); reproduction authorised with acknowledgement of the source). Ships that emit at least half their voyage CO2 between EU ports count as short-sea (380 ships), the rest as deep-sea (1,848 ships); each factor is its fleet's total CO2e divided by its total transport work, so big ships weigh in by the work they do. Well-to-tank is the fuel they reported × DESNZ's marine fuel oil well-to-tank. Factors are per *actual* tonne-km, so a routed sea distance gets the GLEC sea DAF (× 1.15). In this dataset, `container_ship` means the short-sea factor on legs under 2,000 km and the deep-sea factor from 2,000 km (Sootcase's threshold, not a standard's); in the default layering GLEC's `container_ship` (trade lanes) wins, and `container_ship_short_sea` or `container_ship_deep_sea` choose the EU MRV factors. DESNZ's container ship factors by size stay available by their full ids (e.g. `cargo_ship/container_ship/8000_teu`). Rebuilt by `tools/mrv`.
 
+**A ship's own values** (`vessel_imo` on a sea leg; `GET /v1/vessels?q=` finds ships by name or IMO number): the same EU MRV 2025 publication per ship, for the 10,922 cargo ships (container ships, bulk carriers, tankers, general cargo, ro-ro and vehicle carriers, gas carriers, reefers) with a full-year report whose transport work is cargo mass × distance (`pkg/vessels`, built by `tools/mrv -ships`). The leg takes that ship's TTW (all the CO2e it reported ÷ its transport work) and WTT (its fuel × DESNZ's marine fuel oil well-to-tank) per actual tonne-km, so a routed sea distance gets the GLEC sea DAF (× 1.15); its data type is primary: a year of that ship's operation (GLEC Framework v3.3, pp. 25 and 50: vessel-based categorization). Ships differ a lot: container ships carrying 60,000 t or more on average have a middle half between 4.8 and 7.0 g CO2e per tonne-km well-to-wheel, and short-sea container ships run from 9.9 g (a tenth of them below) to 39.7 g (a tenth above). A ship with no report in the list (one that never calls at EU ports, or reports none that year) takes the leg's `vehicle_type` default value with a `factor_note`; without `vehicle_type`, the leg is refused. Limits: a ship's value is its yearly average over its EU-related voyages, not the voyage at hand; the publication comes out about a year after the year it covers; LNG- and methanol-fuelled ships get the fuel oil well-to-tank too.
+
 Why: DESNZ's container ship factors (about 20 g CO2e per tonne-km on average, 15.5 g for the largest ships) gave Shanghai → Hamburg about 2.4× the highest of six calculators compared in Schramm & Lehner (2024); the deep-sea factor from EU MRV is in their range.
 
 **Notes on the data:**
@@ -575,7 +578,7 @@ go run ./tools/loadtest -kind batch -batch 1000 -c 4 -d 20s
 | `tools/loadtest` | Load generator for a running server. |
 | `tools/gazetteer` | Builds the embedded place list. |
 | `tools/glec` | Builds the GLEC v3.3 dataset from the transcribed tables (`build.py`) and checks every value against the PDF (`check.py`). Where a table's printed WTW isn't its printed WTT + TTW (the columns are rounded separately; 86 rows), the total is GLEC's printed WTW and WTT is taken as WTW − TTW, as for the Module 1 fuels; the source text says so. |
-| `tools/mrv` | Builds the EU MRV container ship dataset from EMSA's data. |
+| `tools/mrv` | Builds the EU MRV container ship dataset and each cargo ship's own values (`-ships`) from EMSA's data. |
 | `tools/borders` | Builds the embedded country and Belgian region borders. |
 | `tools/osrmbench` | Measures an OSRM server's throughput. |
 

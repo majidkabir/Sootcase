@@ -98,6 +98,7 @@
           <tr><td><code>distance_km</code></td><td>Optional: the distance, when you have it, instead of routing.</td></tr>
           <tr><td><code>load_tonnes</code>, <code>empty_trip_factor</code></td><td>Optional, trucks: the tonnes on the truck and the empty km per loaded km.</td></tr>
           <tr><td><code>fuel</code>, <code>fuel_amount</code></td><td>Optional: the fuel measured for the leg, for example <code>diesel</code> and the litres.</td></tr>
+          <tr><td><code>vessel_imo</code></td><td>Optional, sea legs: the ship's IMO number, for its own reported emissions (EU MRV).</td></tr>
           <tr><td><code>cargo_type</code></td><td>Optional: GLEC's cargo category, for example <code>container</code> or <code>temperature_controlled</code>.</td></tr>
         </table></div>
         <p class="hint">More columns (the carrier's own intensity, a fuel supplier's factor, hubs): <a href="https://github.com/majidkabir/sootcase#inputs">the full list</a>.</p>
@@ -249,6 +250,7 @@
           <option value="load" data-modes="road">The truck's load and empty running</option>
           <option value="fuel">Measured fuel</option>
           <option value="own">The carrier's own intensity</option>
+          <option value="vessel" data-modes="sea">The ship's own reported emissions (EU)</option>
           <option value="energy" data-modes="road rail">Electricity used (kWh per tonne-km)</option>
         </select></div>
     </div>
@@ -298,6 +300,15 @@
         <div><label>Distance basis</label><select name="own_basis"><option value="">Same as the leg</option>
           <option value="sfd">Shortest feasible</option><option value="actual">Actual km</option><option value="gcd">Great circle</option></select></div>
       </div>
+    </div>
+    <div class="method" data-method="vessel" hidden>
+      <p class="hint">The ship's own CO₂e per tonne-km from its yearly EU report (EU MRV), for cargo ships that call at EU ports: primary data, instead of an average for the trade lane. Find the ship by name or IMO number, as the bill of lading names it.</p>
+      <div class="row">
+        <div class="shipbox"><label>Ship</label><input name="vessel_q" placeholder="Ship name or IMO number" autocomplete="off"
+          role="combobox" aria-autocomplete="list" aria-expanded="false"><ul class="suggest" role="listbox" hidden></ul>
+          <input name="vessel_imo" type="hidden"></div>
+      </div>
+      <p class="hint ship-hint" aria-live="polite"></p>
     </div>
     <div class="method" data-method="energy" hidden>
       <div class="row">
