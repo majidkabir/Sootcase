@@ -1172,15 +1172,28 @@ document.querySelectorAll(".download-example").forEach(b => b.addEventListener("
   download(exampleCSV, "text/csv", "sootcase-example-shipments.csv")));
 // A link to the file's columns opens them.
 document.querySelectorAll('a[href="#columns"]').forEach(a => a.addEventListener("click", () => { $("#columns").open = true; }));
-// A hosting site can give its menu at ../site-nav.json ({"links":[{"href","label"}]}):
-// in a row on wide screens, behind a Menu button on phones.
+// A hosting site can give its menu at ../site-nav.json ({"links":[{"href","label"}]},
+// and optionally "groups":[{"label","links"}], a group without a label being links of
+// its own): in a row on wide screens (groups as dropdowns), behind a Menu button on
+// phones (groups as headed sections).
 fetch("../site-nav.json").then(r => r.ok ? r.json() : null).then(d => {
-  if (!d || !Array.isArray(d.links)) return;
-  const links = d.links.filter(l => typeof l.href === "string" && /^\//.test(l.href))
-    .map(l => `<a href="${esc(l.href)}"${l.current ? ' aria-current="page"' : ""}>${esc(l.label)}</a>`).join("");
-  $("#sitenav").innerHTML = links;
-  $("#sitemenu nav").innerHTML = links;
+  if (!d) return;
+  const link = l => `<a href="${esc(l.href)}"${l.current ? ' aria-current="page"' : ""}>${esc(l.label)}</a>`;
+  const ok = ls => (Array.isArray(ls) ? ls : []).filter(l => l && typeof l.href === "string" && /^\//.test(l.href));
+  const groups = Array.isArray(d.groups) ? d.groups.map(g => ({ label: typeof g.label === "string" ? g.label : "", links: ok(g.links) })).filter(g => g.links.length)
+    : [{ label: "", links: ok(d.links) }];
+  if (!groups.length) return;
+  $("#sitenav").innerHTML = groups.map(g => !g.label ? g.links.map(link).join("") :
+    `<details class="grp" name="sitenav"${g.links.some(l => l.current) ? " data-cur" : ""}><summary>${esc(g.label)}</summary><div class="grp-list">${g.links.map(link).join("")}</div></details>`).join("");
+  $("#sitemenu nav").innerHTML = groups.map((g, i) => (g.label ? `<span class="grp-h">${esc(g.label)}</span>` : i ? '<span class="grp-h"></span>' : "") + g.links.map(link).join("")).join("");
   $("#sitemenu").hidden = false;
+  // A group or the phone menu closes on a click elsewhere or Escape.
+  const open = () => document.querySelectorAll("details.grp[open], details.menu[open]");
+  document.addEventListener("click", e => open().forEach(x => { if (!x.contains(e.target)) x.open = false; }));
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape") return;
+    open().forEach(x => { const back = x.contains(document.activeElement); x.open = false; if (back) x.querySelector("summary").focus(); });
+  });
 }).catch(() => {});
 scenarioLists();
 // A change's settings show only while the change is ticked.
