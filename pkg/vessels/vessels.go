@@ -161,8 +161,11 @@ func (l *List) Search(q string, limit int) []calc.Vessel {
 		}
 		return hits[i].s.Name < hits[j].s.Name
 	})
-	out := make([]calc.Vessel, 0, min(limit, len(hits)))
-	for _, h := range hits[:min(limit, len(hits))] {
+	if len(hits) > limit {
+		hits = hits[:limit]
+	}
+	out := make([]calc.Vessel, 0, len(hits))
+	for _, h := range hits {
 		out = append(out, l.vessel(h.s))
 	}
 	return out
